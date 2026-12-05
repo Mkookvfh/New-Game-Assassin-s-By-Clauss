@@ -229,3 +229,63 @@ Functional
 ## เครดิต
 ทุกอย่างในเกม — โมเดล, พื้นผิว, ฟอนต์ — สร้างจากโค้ด (procedural / อบเป็น atlas)
 ไม่มี asset ภายนอก สร้างด้วย ps2sdk + gsKit
+
+## Save-slot metadata PCSX2 test checklist
+
+Preconditions
+- Use the latest ISO/ELF and a formatted PS2 memory card.
+- Start a new game and let the zone banner appear before testing each zone.
+- Note the expected zone names: `THE COURTYARD`, `THE OLD BRIDGE`, `ASHEN TOWN`, `THE HARBOUR`.
+
+Empty slots
+- Boot to title, press Triangle, and open load selection.
+- Expected: all three slots show `SLOT n  EMPTY`.
+- Select an empty slot and press Start/X.
+- Expected: message `NO SAVE IN SLOT n`, then return to title.
+- Pause the game, press Select, and open save selection.
+- Expected: all three slots show `SLOT n  EMPTY`; Circle cancels to pause.
+
+Metadata capture
+- Stay in the Courtyard for at least 30 seconds, then pause and save to slot 0.
+- Expected: slot 0 shows `SLOT 0  COURTYARD  00:30` or later; message `SAVED SLOT 0`.
+- Move to the Old Bridge and play for at least 60 seconds, then save to slot 1.
+- Expected: slot 1 shows `OLD BRIDGE` and a time of at least `01:00`.
+- Save in Ashen Town to slot 2 and in the Harbour to slot 0.
+- Expected: slot 2 shows `ASHEN TOWN`; slot 0 now shows `HARBOUR`, not `COURTYARD`.
+
+Load metadata
+- Return to title and open load selection.
+- Expected: slot labels match the saves above.
+- Load slot 0.
+- Expected: player appears in the Harbour and playtime is restored.
+- Load slot 1.
+- Expected: player appears on the Old Bridge and playtime is restored.
+- Load slot 2.
+- Expected: player appears in Ashen Town and playtime is restored.
+
+Overwrite behavior
+- Save slot 0 in the Courtyard with a short playtime.
+- Play until the Harbour and save slot 0 again.
+- Expected: slot 0 now shows `HARBOUR` and a longer playtime.
+- Load slot 0.
+- Expected: the Harbour save loads, not the old Courtyard save.
+
+Corrupt or missing slot
+- If a slot file is missing, the slot must show `EMPTY`.
+- If a slot file is truncated or has a bad checksum, the slot must show `CORRUPT`.
+- Selecting a corrupt slot must show `NO SAVE IN SLOT n` and return to title.
+- The game must not crash during any of the above.
+
+Memory-card failure cases
+- With no memory card inserted, save to any slot.
+- Expected: `SAVE FAILED SLOT n`; the game remains paused; no crash.
+- With no memory card inserted, open load selection and select any slot.
+- Expected: `NO SAVE IN SLOT n`; return to title; no crash.
+- Remove or disturb the card during a save or load if safely possible.
+- Expected: operation fails with the normal failure message; no crash or hang.
+- Reinsert the card and retry the same operation.
+- Expected: save/load succeeds and metadata is shown.
+
+Completed-save load
+- Complete the boss, save, and reload that slot.
+- Expected: boss enemies are dead, playtime is restored, and the game enters the ending state.
