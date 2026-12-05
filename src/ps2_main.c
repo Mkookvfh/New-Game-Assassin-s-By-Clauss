@@ -147,7 +147,13 @@ void plat_tri(const float *sx, const float *sy, const float *u, const float *v,
   u64 col = COL(r, g, b, a);
   float tw = (float)t->Width, th = (float)t->Height;
   (void)mat;
-  (void)add;
+
+  /* additive faces (sparks, fire, glow) add to the framebuffer instead of
+     alpha-blending over it, matching the software preview rasteriser */
+  if (add)
+    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 2, 0, 1, 0), 0);
+  else
+    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
 
   if (n >= 4) {
     if (cv) {
@@ -184,6 +190,7 @@ void plat_tri(const float *sx, const float *sy, const float *u, const float *v,
 
 void plat_rect(float x, float y, float w, float h, int r, int g, int b, int a)
 {
+  gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
   gsKit_prim_sprite_texture(gs, &tex_white, x, y, 0.0f, 0.0f,
                             x + w, y + h, 8.0f, 8.0f, 1, COL(r, g, b, a));
 }
@@ -192,6 +199,7 @@ void plat_text(float x, float y, float scale, const char *s, int r, int g, int b
 {
   float cx = x;
   u64 col = COL(r, g, b, a);
+  gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
 
   while (s && *s) {
     unsigned char c = (unsigned char)*s++;
