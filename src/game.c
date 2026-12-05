@@ -293,6 +293,10 @@ static void zone_update(float dt)
   if (id != zone_id) {
     zone_id = id;
     zone_name_t = 3.4f;
+    /* zone transitions advance the main quest chain */
+    if (id == 1 && quest_is_active(0)) { quest_complete(0); quest_start(1); }
+    if (id == 2 && quest_is_active(1)) { quest_complete(1); quest_start(2); }
+    if (id == 3 && quest_is_active(2)) { quest_complete(2); quest_start(3); }
   }
   t = 1.0f - expf(-dt * 1.6f);
   fog_r += (fog_c[id][0] - fog_r) * t;
