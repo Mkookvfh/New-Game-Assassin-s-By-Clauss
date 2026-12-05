@@ -22,6 +22,7 @@ jobs:
       - name: Build ELF
         run: |
           set -o pipefail
+          apk add --no-cache build-base
           export PS2DEV=/usr/local/ps2dev
           export PS2SDK=$PS2DEV/ps2sdk
           export GSKIT=$PS2DEV/gsKit
