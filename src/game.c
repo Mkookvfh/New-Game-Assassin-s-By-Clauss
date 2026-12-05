@@ -30,6 +30,9 @@ static int zone_id;
 static int save_slot = 0;
 static char save_msg[64] = {0};
 static float save_msg_t = 0.0f;
+typedef struct { int state; SaveData data; } SlotCacheEntry;
+static SlotCacheEntry slot_cache[SAVE_SLOT_COUNT];
+static int slot_cache_dirty = 1;
 int game_get_save_slot(void) { return save_slot; }
 const char *game_get_save_msg(void) { return save_msg; }
 
@@ -272,6 +275,7 @@ void game_init(void)
   game_time = 0.0f;
   zone_id = -1;
   zone_name_t = 0.0f;
+  slot_cache_dirty = 1;
   memset(sparks, 0, sizeof(sparks));
 }
 
@@ -596,21 +600,29 @@ static void draw_hud(void)
 
   if (game_state == GS_SAVE_SELECT || game_state == GS_LOAD_SELECT) {
     int i;
+    if (slot_cache_dirty) {
+      for (i = 0; i < SAVE_SLOT_COUNT; i++) {
+        SaveData tmp;
+        if (save_read(i, &tmp)) { slot_cache[i].data = tmp; slot_cache[i].state = 1; }
+        else if (save_exists(i)) slot_cache[i].state = 2;
+        else slot_cache[i].state = 0;
+      }
+      slot_cache_dirty = 0;
+    }
     const char *title = game_state == GS_SAVE_SELECT ? "SAVE GAME" : "LOAD GAME";
     float w = text_width(title, 2.0f);
     plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 8, 10, 16, 160);
     plat_text(SCR_W * 0.5f - w * 0.5f, 40.0f, 2.0f, title, 230, 220, 190, 128);
     for (i = 0; i < SAVE_SLOT_COUNT; i++) {
       char line[64];
-      SaveData meta;
       float y = 100.0f + i * 34.0f;
       int selected = (i == save_slot);
       static const char *zone_names[4] = { "COURTYARD", "OLD BRIDGE", "ASHEN TOWN", "HARBOUR" };
-      if (save_read(i, &meta)) {
+      if (slot_cache[i].state == 1) {
         snprintf(line, sizeof(line), "SLOT %d  %s  %02d:%02d", i,
-                 zone_names[meta.zone_id < 0 || meta.zone_id > 3 ? 0 : meta.zone_id],
-                 meta.playtime_seconds / 60, meta.playtime_seconds % 60);
-      } else if (save_exists(i)) {
+                 zone_names[slot_cache[i].data.zone_id < 0 || slot_cache[i].data.zone_id > 3 ? 0 : slot_cache[i].data.zone_id],
+                 slot_cache[i].data.playtime_seconds / 60, slot_cache[i].data.playtime_seconds % 60);
+      } else if (slot_cache[i].state == 2) {
         snprintf(line, sizeof(line), "SLOT %d  CORRUPT", i);
       } else {
         snprintf(line, sizeof(line), "SLOT %d  EMPTY", i);
@@ -1022,6 +1034,7 @@ void game_frame(float dt, const Input *in, int force_pause)
   if (edge.potion && (game_state == GS_TITLE || game_state == GS_MENU)) {
     save_slot = 0;
     game_set_state(GS_LOAD_SELECT);
+    slot_cache_dirty = 1;
     audio_play(SFX_PAUSE);
   }
   if (edge.back && started && (game_state == GS_GAMEPLAY || game_state == GS_PAUSE)) {
@@ -1029,6 +1042,7 @@ void game_frame(float dt, const Input *in, int force_pause)
     else if (game_state == GS_PAUSE) {
       save_slot = 0;
       game_set_state(GS_SAVE_SELECT);
+      slot_cache_dirty = 1;
       audio_play(SFX_PAUSE);
     }
   }
@@ -1057,6 +1071,7 @@ void game_frame(float dt, const Input *in, int force_pause)
       save_msg_t = 3.0f;
     }
     game_set_state(GS_PAUSE);
+    slot_cache_dirty = 1;
   }
   /* confirm load */
   if ((edge.start || edge.attack) && game_state == GS_LOAD_SELECT) {
