@@ -20,6 +20,9 @@ static void reset_player(void)
 
 int main(void)
 {
+  remove("ashen_slot0.sav");
+  remove("ashen_slot1.sav");
+  remove("ashen_slot2.sav");
   /* inventory basics */
   inv_clear();
   assert(inv_add(ITEM_POTION, 3) == 1);
@@ -133,6 +136,47 @@ int main(void)
     assert(s3.boss_defeated == 0);
     assert(s3.playtime_seconds == 10);
     assert(save_validate(&s3));
+  }
+
+  /* strengthened validation rejects corrupt fields, not just bad checksums */
+  {
+    SaveData bad;
+    save_capture(&bad);
+    bad.inv[0] = ITEM_POTION;
+    bad.inv[1] = 0;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.quest_state[0] = 9;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.quest_progress[0] = 2;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.boss_defeated = 1;
+    bad.quest_state[4] = Q_INACTIVE;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.player_x = -1.0f;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.player_hp = 1001.0f;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.playtime_seconds = -1;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
   }
 
   printf("host logic tests: PASS\n");

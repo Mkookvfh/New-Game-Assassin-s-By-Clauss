@@ -1,12 +1,18 @@
 /* THE ASHEN KNIGHT — save / load. */
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "game.h"
 
 #if defined(__mips__)
 #include <libmc.h>
 #include <fcntl.h>
 #endif
+
+static void save_slot_name(int slot, char *buf, size_t size)
+{
+  snprintf(buf, size, "ashen_slot%d.sav", slot);
+}
 
 int save_compute_checksum(const SaveData *s)
 {
@@ -23,13 +29,49 @@ int save_compute_checksum(const SaveData *s)
 
 int save_validate(const SaveData *s)
 {
+  int i;
   if (!s) return 0;
   if (s->version != SAVE_VERSION) return 0;
   if (s->checksum != (unsigned int)save_compute_checksum(s)) return 0;
+
+  if (!isfinite(s->player_x) || !isfinite(s->player_y) ||
+      !isfinite(s->player_z) || !isfinite(s->player_yaw) ||
+      !isfinite(s->player_hp) || !isfinite(s->player_sta) ||
+      !isfinite(s->player_potions))
+    return 0;
+
+  if (s->player_x < 0.0f || s->player_x > (float)WORLD_W) return 0;
+  if (s->player_y < 0.0f || s->player_y > (float)WORLD_H) return 0;
   if (s->player_hp < 0.0f || s->player_hp > 1000.0f) return 0;
   if (s->player_sta < 0.0f || s->player_sta > 1000.0f) return 0;
+  if (s->player_potions < 0.0f || s->player_potions > 64.0f) return 0;
+  if (s->gold < 0 || s->gold > 1000000) return 0;
   if (s->boss_defeated != 0 && s->boss_defeated != 1) return 0;
-  if (s->playtime_seconds < 0) return 0;
+  if (s->playtime_seconds < 0 || s->playtime_seconds > 8640000) return 0;
+
+  for (i = 0; i < INV_MAX; i++) {
+    int id = s->inv[i * 2];
+    int count = s->inv[i * 2 + 1];
+    if (id < ITEM_NONE || id >= ITEM_ITEM_COUNT) return 0;
+    if (count < 0 || count > 999) return 0;
+    if (id == ITEM_NONE && count != 0) return 0;
+    if (id != ITEM_NONE && count == 0) return 0;
+  }
+
+  for (i = 0; i < QUEST_COUNT; i++) {
+    if (s->quest_state[i] < Q_INACTIVE || s->quest_state[i] > Q_FAILED)
+      return 0;
+    if (s->quest_progress[i] < 0 || s->quest_progress[i] > 1000000) return 0;
+    if (s->quest_progress[i] > 1) return 0; /* all current quest targets are 1 */
+  }
+
+  if (s->boss_defeated) {
+    if (s->quest_state[4] != Q_COMPLETE || s->quest_progress[4] != 1)
+      return 0;
+  } else if (s->quest_state[4] == Q_COMPLETE) {
+    return 0;
+  }
+
   return 1;
 }
 
@@ -93,7 +135,7 @@ int save_exists(int slot)
     char name[64];
     int fd;
     mcInit(0);
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     fd = mcOpen(0, 0, name, O_RDONLY);
     if (fd < 0) return 0;
     mcClose(fd);
@@ -103,7 +145,7 @@ int save_exists(int slot)
   {
     char name[64];
     FILE *f;
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     f = fopen(name, "rb");
     if (!f) return 0;
     fclose(f);
@@ -114,33 +156,44 @@ int save_exists(int slot)
 
 int save_write(int slot)
 {
-  if (slot < 0 || slot >= SAVE_SLOT_COUNT) return 0;
   SaveData s;
+  if (slot < 0 || slot >= SAVE_SLOT_COUNT) return 0;
   save_capture(&s);
 #if defined(__mips__)
   {
     char name[64];
     int fd;
     mcInit(0);
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     fd = mcOpen(0, 0, name, O_WRONLY | O_CREAT | O_TRUNC);
     if (fd < 0) return 0;
-    if (mcWrite(fd, &s, sizeof(s)) != (int)sizeof(s)) { mcClose(fd); return 0; }
+    if (mcWrite(fd, &s, (int)sizeof(s)) != (int)sizeof(s)) {
+      mcClose(fd);
+      return 0;
+    }
     mcClose(fd);
-    return 1;
   }
 #else
   {
     char name[64];
     FILE *f;
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     f = fopen(name, "wb");
     if (!f) return 0;
-    if (fwrite(&s, sizeof(s), 1, f) != 1) { fclose(f); return 0; }
+    if (fwrite(&s, sizeof(s), 1, f) != 1) {
+      fclose(f);
+      return 0;
+    }
     fclose(f);
-    return 1;
   }
 #endif
+  /* Read the slot back so a failed or partial card write is reported. */
+  {
+    SaveData check;
+    if (!save_read(slot, &check)) return 0;
+    if (memcmp(&check, &s, sizeof(s)) != 0) return 0;
+  }
+  return 1;
 }
 
 int save_read(int slot, SaveData *out)
@@ -151,10 +204,10 @@ int save_read(int slot, SaveData *out)
     char name[64];
     int fd, n;
     mcInit(0);
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     fd = mcOpen(0, 0, name, O_RDONLY);
     if (fd < 0) return 0;
-    n = mcRead(fd, out, sizeof(*out));
+    n = mcRead(fd, out, (int)sizeof(*out));
     mcClose(fd);
     if (n != (int)sizeof(*out)) return 0;
     if (!save_validate(out)) return 0;
@@ -164,10 +217,13 @@ int save_read(int slot, SaveData *out)
   {
     char name[64];
     FILE *f;
-    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    save_slot_name(slot, name, sizeof(name));
     f = fopen(name, "rb");
     if (!f) return 0;
-    if (fread(out, sizeof(*out), 1, f) != 1) { fclose(f); return 0; }
+    if (fread(out, sizeof(*out), 1, f) != 1) {
+      fclose(f);
+      return 0;
+    }
     fclose(f);
     if (!save_validate(out)) return 0;
     return 1;

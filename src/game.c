@@ -27,11 +27,9 @@ static int lock_target;
 static int combo_queued;
 static float zone_name_t;
 static int zone_id;
-static float save_notify_t;
 static int save_slot = 0;
 static char save_msg[64] = {0};
 static float save_msg_t = 0.0f;
-static float slot_prev_my = 0.0f;
 int game_get_save_slot(void) { return save_slot; }
 const char *game_get_save_msg(void) { return save_msg; }
 
@@ -624,13 +622,6 @@ static void draw_hud(void)
     plat_text(SCR_W * 0.5f - w * 0.5f, 22.0f, 1.2f, save_msg, 230, 210, 170, 128);
   }
 
-  if (save_notify_t > 0.0f) {
-    const char *t = "SAVED";
-    float w = text_width(t, 1.5f);
-    plat_rect(SCR_W * 0.5f - w * 0.5f - 14.0f, SCR_H * 0.5f - 12.0f, w + 28.0f, 24.0f, 10, 12, 18, 120);
-    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f - 8.0f, 1.5f, t, 210, 190, 150, 128);
-  }
-
   if (paused && started) {
     const char *t = "PAUSED";
     float w = text_width(t, 2.0f);
@@ -905,7 +896,7 @@ static void apply_loaded_save(const SaveData *ls)
   int i;
   game_init();
   save_apply(ls);
-  if (ls->boss_defeated || quest_is_complete(4)) {
+  if (quest_is_complete(4) || ls->boss_defeated) {
     for (i = 0; i < enemy_count; i++)
       if (enemies[i].type == 1) {
         enemies[i].alive = 0;
@@ -982,10 +973,9 @@ void game_frame(float dt, const Input *in, int force_pause)
   static float ember_t, dust_acc;
   float saved_pitch, saved_dist;
   Input edge;
-  int slot_nav_down = 0, slot_nav_up = 0;
+  float prev_my = 0.0f;
 
   if (dt > 0.1f) dt = 0.1f;
-  if (save_notify_t > 0.0f) save_notify_t -= dt;
   if (save_msg_t > 0.0f) save_msg_t -= dt;
   paused = (game_state == GS_PAUSE || game_state == GS_INVENTORY ||
             game_state == GS_SAVE_SELECT || game_state == GS_LOAD_SELECT);
@@ -1008,10 +998,8 @@ void game_frame(float dt, const Input *in, int force_pause)
   edge.start = (in->start && !prev.start) ? 1 : 0;
   edge.lock = (in->lock && !prev.lock) ? 1 : 0;
   edge.back = (in->back && !prev.back) ? 1 : 0;
-  slot_nav_down = (in->my > 0.5f && slot_prev_my <= 0.5f);
-  slot_nav_up = (in->my < -0.5f && slot_prev_my >= -0.5f);
+  prev_my = prev.my;
   prev = *in;
-  slot_prev_my = in->my;
 
   if (edge.start) {
     if (game_state == GS_TITLE || game_state == GS_MENU) { game_set_state(GS_GAMEPLAY); combo_queued = 0; audio_play(SFX_START); }
@@ -1041,9 +1029,9 @@ void game_frame(float dt, const Input *in, int force_pause)
     if (edge.roll) {
       game_set_state(game_state == GS_SAVE_SELECT ? GS_PAUSE : GS_TITLE);
       audio_play(SFX_PAUSE);
-    } else if (slot_nav_down) { /* down */
+    } else if (in->my > 0.5f && prev_my <= 0.5f) { /* down */
       if (save_slot < SAVE_SLOT_COUNT - 1) save_slot++;
-    } else if (slot_nav_up) { /* up */
+    } else if (in->my < -0.5f && prev_my >= -0.5f) { /* up */
       if (save_slot > 0) save_slot--;
     }
   }
@@ -1053,7 +1041,6 @@ void game_frame(float dt, const Input *in, int force_pause)
     if (save_write(save_slot)) {
       snprintf(save_msg, sizeof(save_msg), "SAVED SLOT %d", save_slot);
       save_msg_t = 2.5f;
-      save_notify_t = 2.0f;
       audio_play(SFX_PAUSE);
     } else {
       snprintf(save_msg, sizeof(save_msg), "SAVE FAILED SLOT %d", save_slot);
