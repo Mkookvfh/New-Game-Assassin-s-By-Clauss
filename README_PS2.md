@@ -183,6 +183,37 @@ make -f Makefile.preview            # -> ./preview (ใช้ gcc ปกติ)
 
 ---
 
+## PCSX2 test checklist
+
+Boot / rendering
+- Boot shows navy → purple → black, then reaches gameplay.
+- No severe face-sort glitches in normal camera angles.
+- Textures/atlas look correct; no missing or garbled materials.
+- Sky, fog, and zone colors differ across Courtyard / Old Bridge / Ashen Town / Harbour.
+- Dynamic lights (torches, NPC lanterns) appear and flicker.
+- Shadows/glow blobs look soft, not hard white rectangles.
+- Sparks and fire glow add light to the scene instead of alpha-blending over it.
+- HUD HP/stamina/vials readable; boss bar appears for The Warden.
+
+Input
+- Left stick / D-pad moves; R1 runs.
+- Right stick rotates camera; Y axis pitches.
+- X attacks; repeated X continues combo.
+- O rolls with i-frames/stamina use.
+- L1 locks target and reticle appears.
+- Triangle uses vial.
+- START starts, pauses, and respawns after death.
+- SELECT pauses.
+- Pad responds within first few seconds; retry/boot path works if needed.
+
+Audio
+- SFX play for sword, hit, enemy hurt/death, roll, potion, start, pause, pain, player death.
+- No stuck/looping sounds; volume acceptable.
+
+Functional
+- Lock-on, enemy attacks, knockback, death, respawn, pause all work.
+- No crash during zone transitions or extended play.
+
 ## ข้อจำกัด (ตามจริง)
 
 1. **Painter's algorithm** มีอาการ face ซ้อนผิดลำดับได้ในมุมกล้องแปลก ๆ (เป็นข้อจำกัดของเทคนิคนี้)
@@ -190,7 +221,7 @@ make -f Makefile.preview            # -> ./preview (ใช้ gcc ปกติ)
    แต่ในสภาพแวดล้อมนี้ไม่มีเครื่อง PS2/PCSX2 ให้รันจริง ภาพที่แนบมาจาก backend บน PC
    ที่ใช้โค้ดฉาก/แสง/กล้องชุดเดียวกัน — จึงยังไม่ได้ยืนยันบนฮาร์ดแวร์จริง (รวมถึงเสียง audsrv)
 3. ความละเอียด 640×448 NTSC, ไม่มีตัวเลือก video mode อื่น
-4. เนื้อหาเป็น demo โลกเดียว ไม่มีระบบเซฟ/โหลด
+4. เนื้อหาเป็น demo โลกเดียว; มีระบบเซฟ/โหลด 1 slot บน memory card (ashen_slot0.sav) แต่ยังไม่ได้ยืนยันบนฮาร์ดแวร์จริง
 5. preview บน PC (`tools/preview_host.c`) ไม่เล่นเสียง เพราะไม่จำลอง SPU2; ใช้ตรวจภาพเท่านั้น
 
 ---

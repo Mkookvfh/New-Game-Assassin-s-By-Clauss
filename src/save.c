@@ -28,6 +28,8 @@ int save_validate(const SaveData *s)
   if (s->checksum != (unsigned int)save_compute_checksum(s)) return 0;
   if (s->player_hp < 0.0f || s->player_hp > 1000.0f) return 0;
   if (s->player_sta < 0.0f || s->player_sta > 1000.0f) return 0;
+  if (s->boss_defeated != 0 && s->boss_defeated != 1) return 0;
+  if (s->playtime_seconds < 0) return 0;
   return 1;
 }
 
@@ -53,7 +55,7 @@ void save_capture(SaveData *s)
     s->quest_state[i] = (int)quests[i].state;
     s->quest_progress[i] = quests[i].progress;
   }
-  s->boss_defeated = 0;
+  s->boss_defeated = quest_is_complete(4) ? 1 : 0;
   s->playtime_seconds = (int)game_time;
   s->checksum = (unsigned int)save_compute_checksum(s);
 }
@@ -79,6 +81,8 @@ void save_apply(const SaveData *s)
     quests[i].state = (QuestState)s->quest_state[i];
     quests[i].progress = s->quest_progress[i];
   }
+  if (s->boss_defeated) quest_complete(4);
+  game_time = (float)s->playtime_seconds;
 }
 
 int save_write(int slot)

@@ -86,6 +86,28 @@ int main(void)
     assert(quest_is_complete(1));
   }
 
+  /* boss defeat and playtime are persisted */
+  game_time = 321.0f;
+  quest_init();
+  quest_start(4);
+  quest_set_progress(4, 1);
+  assert(quest_is_complete(4));
+  {
+    SaveData s2, out2;
+    save_capture(&s2);
+    assert(s2.boss_defeated == 1);
+    assert(s2.playtime_seconds == 321);
+    assert(save_validate(&s2));
+    assert(save_write(1) == 1);
+    assert(save_read(1, &out2) == 1);
+    game_time = 0.0f;
+    quest_init();
+    assert(!quest_is_complete(4));
+    save_apply(&out2);
+    assert(game_time == 321.0f);
+    assert(quest_is_complete(4));
+  }
+
   printf("host logic tests: PASS\n");
   return 0;
 }

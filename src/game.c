@@ -964,7 +964,17 @@ void game_frame(float dt, const Input *in, int force_pause)
     if (save_read(0, &ls)) {
       game_init();
       save_apply(&ls);
-      game_set_state(GS_GAMEPLAY);
+      if (ls.boss_defeated || quest_is_complete(4)) {
+        if (enemy_count > 7) {
+          enemies[7].alive = 0;
+          enemies[7].hp = 0.0f;
+          enemies[7].state = 6;
+          enemies[7].dead_t = 0.0f;
+        }
+        game_set_state(GS_ENDING);
+      } else {
+        game_set_state(GS_GAMEPLAY);
+      }
       combo_queued = 0;
       audio_play(SFX_START);
     }
