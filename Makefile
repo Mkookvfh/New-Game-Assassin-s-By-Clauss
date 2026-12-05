@@ -4,7 +4,7 @@
 EE_BIN  = ashen-knight.elf
 EE_OBJS = build/ps2_main.o build/game.o build/world.o build/actors.o \
           build/mesh.o build/font.o build/materials_data.o \
-          build/audio_ps2.o build/sfx_data.o \
+          build/audio_ps2.o build/sfx_data.o build/inv.o build/quest.o build/save.o \
           build/irx_sio2man.o build/irx_padman.o build/irx_audsrv.o
 
 EE_INCS    = -I$(PS2DEV)/gsKit/include -I$(PS2SDK)/ee/include -Isrc

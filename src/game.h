@@ -216,4 +216,83 @@ int game_started(void);
 void font_build(unsigned char *dst, int w, int h);
 float text_width(const char *s, float scale);
 
+/* ---- game states ----------------------------------------------------- */
+typedef enum {
+  GS_BOOT = 0,
+  GS_TITLE,
+  GS_MENU,
+  GS_LOADING,
+  GS_GAMEPLAY,
+  GS_PAUSE,
+  GS_INVENTORY,
+  GS_DIALOGUE,
+  GS_GAME_OVER,
+  GS_ENDING
+} GameState;
+
+extern GameState game_state;
+void game_set_state(GameState s);
+GameState game_get_state(void);
+
+/* ---- inventory / equipment ------------------------------------------- */
+#define INV_MAX 32
+#define ITEM_NONE 0
+enum {
+  ITEM_POTION = 1,
+  ITEM_STAMINA_DRAUGHT,
+  ITEM_SWORD_IRON,
+  ITEM_ARMOR_LEATHER,
+  ITEM_GOLD_COIN,
+  ITEM_KEY_FALLEN_GATE,
+  ITEM_ITEM_COUNT
+};
+typedef struct { int id; int count; } InvSlot;
+extern InvSlot inventory[INV_MAX];
+extern int inv_count;
+extern int player_gold;
+int inv_add(int item_id, int count);
+int inv_remove(int item_id, int count);
+int inv_count_item(int item_id);
+void inv_clear(void);
+
+/* ---- quests ----------------------------------------------------------- */
+typedef enum { Q_INACTIVE = 0, Q_ACTIVE, Q_COMPLETE, Q_FAILED } QuestState;
+typedef struct {
+  int id;
+  QuestState state;
+  int progress;
+  int target;
+  char title[48];
+} Quest;
+#define QUEST_COUNT 5
+extern Quest quests[QUEST_COUNT];
+void quest_init(void);
+void quest_start(int id);
+void quest_set_progress(int id, int progress);
+void quest_complete(int id);
+void quest_fail(int id);
+int quest_is_active(int id);
+int quest_is_complete(int id);
+
+/* ---- save / load ------------------------------------------------------ */
+#define SAVE_VERSION 1
+typedef struct {
+  int version;
+  float player_x, player_y, player_z, player_yaw;
+  float player_hp, player_sta, player_potions;
+  int gold;
+  int inv[INV_MAX * 2];
+  int quest_state[QUEST_COUNT];
+  int quest_progress[QUEST_COUNT];
+  int boss_defeated;
+  int playtime_seconds;
+  unsigned int checksum;
+} SaveData;
+int save_compute_checksum(const SaveData *s);
+int save_validate(const SaveData *s);
+int save_write(int slot);
+int save_read(int slot, SaveData *out);
+void save_apply(const SaveData *s);
+void save_capture(SaveData *s);
+
 #endif

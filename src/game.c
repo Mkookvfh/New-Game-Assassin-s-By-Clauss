@@ -11,6 +11,17 @@ int enemy_count;
 float game_time;
 
 static int started, paused;
+GameState game_state = GS_TITLE;
+
+void game_set_state(GameState s)
+{
+  game_state = s;
+  if (s == GS_GAMEPLAY) started = 1;
+  if (s == GS_TITLE || s == GS_MENU) started = 0;
+  if (s == GS_GAME_OVER) player.dead = 1;
+}
+
+GameState game_get_state(void) { return game_state; }
 static int lock_target;
 static int combo_queued;
 static float zone_name_t;
@@ -223,6 +234,8 @@ void game_init(void)
   player.hp = player.maxhp = 100.0f;
   player.sta = 100.0f;
   player.potions = 3.0f;
+  inv_add(ITEM_POTION, 3);
+  inv_add(ITEM_SWORD_IRON, 1);
 
   cam.yaw = 3.14159265f;
   cam.pitch = 0.15f;
@@ -244,6 +257,10 @@ void game_init(void)
 
   started = 0;
   paused = 0;
+  game_state = GS_TITLE;
+  inv_clear();
+  quest_init();
+  quest_start(0);
   lock_target = -1;
   player.lock = 0;
   game_time = 0.0f;
@@ -512,6 +529,17 @@ static void draw_hud(void)
     plat_rect(SCR_W * 0.5f - w * 0.5f, 96.0f, w, 1.0f, 200, 190, 168, al / 2);
   }
 
+  if (game_state == GS_ENDING) {
+    const char *t = "VICTORY";
+    const char *t2 = "THE WARDEN FALLS. PRESS START.";
+    float w = text_width(t, 2.5f);
+    plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 8, 12, 18, 120);
+    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f - 30.0f, 2.5f, t, 230, 200, 140, 128);
+    w = text_width(t2, 1.0f);
+    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f + 16.0f, 1.0f, t2, 210, 190, 160, 120);
+    return;
+  }
+
   if (paused && started) {
     const char *t = "PAUSED";
     float w = text_width(t, 2.0f);
@@ -595,7 +623,7 @@ static void player_update(float dt, const Input *in)
         spark_burst(e->x, e->y, 70.0f, 240.0f, 7, 255, 226, 170);
         if (!hit_played) { audio_play(SFX_HIT); hit_played = 1; }
         if (e->hp > 0.0f) audio_play(SFX_ENEMY_HURT);
-        if (e->hp <= 0.0f) { e->alive = 0; e->state = 6; e->dead_t = 0.0f; audio_play(SFX_ENEMY_DEATH); }
+        if (e->hp <= 0.0f) { e->alive = 0; e->state = 6; e->dead_t = 0.0f; audio_play(SFX_ENEMY_DEATH); if (e->type) { quest_complete(4); game_set_state(GS_ENDING); } }
       }
     }
     if (player.atk_t >= 1.0f) {
@@ -718,7 +746,7 @@ static void enemies_update(float dt)
           player.y += -cosf(e->yaw) * 14.0f;
           spark_burst(player.x, player.y, 74.0f, 190.0f, 6, 220, 90, 70);
           audio_play(SFX_PAIN);
-          if (player.hp <= 0.0f) { player.hp = 0.0f; player.dead = 1; player.dead_t = 0.0f; audio_play(SFX_PLAYER_DEATH); }
+          if (player.hp <= 0.0f) { player.hp = 0.0f; player.dead = 1; player.dead_t = 0.0f; game_set_state(GS_GAME_OVER); audio_play(SFX_PLAYER_DEATH); }
         }
       }
       if (e->strike <= 0.0f) { e->state = 4; e->recover = 0.62f; }
@@ -811,6 +839,8 @@ void game_frame(float dt, const Input *in, int force_pause)
   Input edge;
 
   if (dt > 0.1f) dt = 0.1f;
+  paused = (game_state == GS_PAUSE);
+  started = (game_state == GS_GAMEPLAY || game_state == GS_PAUSE || game_state == GS_GAME_OVER);
 
   /* the title wants a wider, lower composition so the hero sits below the
      title block instead of behind it */
@@ -830,11 +860,16 @@ void game_frame(float dt, const Input *in, int force_pause)
   prev = *in;
 
   if (edge.start) {
-    if (!started) { started = 1; combo_queued = 0; audio_play(SFX_START); }
-    else if (player.dead) { game_init(); started = 1; combo_queued = 0; audio_play(SFX_START); }
-    else { paused = !paused; audio_play(SFX_PAUSE); }
+    if (game_state == GS_TITLE || game_state == GS_MENU) { game_set_state(GS_GAMEPLAY); combo_queued = 0; audio_play(SFX_START); }
+    else if (game_state == GS_GAME_OVER) { game_init(); game_set_state(GS_GAMEPLAY); combo_queued = 0; audio_play(SFX_START); }
+    else if (game_state == GS_GAMEPLAY) { game_set_state(GS_PAUSE); audio_play(SFX_PAUSE); }
+    else if (game_state == GS_PAUSE) { game_set_state(GS_GAMEPLAY); audio_play(SFX_PAUSE); }
+    else if (game_state == GS_ENDING) { game_set_state(GS_TITLE); }
   }
-  if (edge.back && started) { paused = !paused; audio_play(SFX_PAUSE); }
+  if (edge.back && started && (game_state == GS_GAMEPLAY || game_state == GS_PAUSE)) {
+    if (game_state == GS_GAMEPLAY) game_set_state(GS_PAUSE); else game_set_state(GS_GAMEPLAY);
+    audio_play(SFX_PAUSE);
+  }
 
   camera_basis();
 
