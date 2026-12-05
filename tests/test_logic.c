@@ -2,6 +2,8 @@
 #include <string.h>
 #include <assert.h>
 #include "game.h"
+#include "npc_life.h"
+#include "world_events.h"
 
 /* Host-side definitions for symbols owned by game.c. */
 Player player;
@@ -45,6 +47,9 @@ int main(void)
   /* save capture / validate / round trip */
   reset_player();
   game_time = 12.5f;
+  npc_life_init();
+  world_events_init();
+  world_events_trigger(WE_MARKET, 0, 1, 100.0f, 200.0f, 5.0f);
   inv_clear();
   inv_add(ITEM_POTION, 7);
   inv_add(ITEM_SWORD_IRON, 1);
@@ -61,6 +66,7 @@ int main(void)
     assert(s.player_hp == player.hp);
     assert(s.playtime_seconds == 12);
     assert(s.zone_id == 0);
+    assert(s.event_count == 1);
     assert(save_validate(&s));
 
     /* tampering must invalidate */
@@ -88,6 +94,12 @@ int main(void)
     assert(player.hp == 100.0f);
     assert(inv_count_item(ITEM_POTION) == 7);
     assert(quest_is_complete(1));
+    {
+      float nx, ny, nw;
+      npc_life_get_position(0, &nx, &ny, &nw);
+      assert(nx == out.npc_x[0]);
+      assert(world_events_count() == 1);
+    }
   }
 
   /* boss defeat and playtime are persisted */

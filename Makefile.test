@@ -1,6 +1,6 @@
 CC ?= gcc
 CFLAGS = -O0 -g -Wall -Wextra -Wno-unused-parameter -Isrc
-GAME_SRC = src/game.c src/world.c src/actors.c src/mesh.c src/font.c src/materials_data.c src/audio_null.c src/inv.c src/quest.c src/save.c src/npc_life.c tests/plat_stub.c
+GAME_SRC = src/game.c src/world.c src/actors.c src/mesh.c src/font.c src/materials_data.c src/audio_null.c src/inv.c src/quest.c src/save.c src/npc_life.c src/world_events.c tests/plat_stub.c
 
 .PHONY: all test clean
 
@@ -12,8 +12,8 @@ test: tests/test_logic tests/test_combat tests/test_ai tests/test_save_ui
 	./tests/test_ai
 	./tests/test_save_ui
 
-tests/test_logic: tests/test_logic.c src/inv.c src/quest.c src/save.c src/npc_life.c
-	$(CC) $(CFLAGS) -o $@ tests/test_logic.c src/inv.c src/quest.c src/save.c src/npc_life.c -lm
+tests/test_logic: tests/test_logic.c src/inv.c src/quest.c src/save.c src/npc_life.c src/world_events.c
+	$(CC) $(CFLAGS) -o $@ tests/test_logic.c src/inv.c src/quest.c src/save.c src/npc_life.c src/world_events.c -lm
 
 tests/test_combat: tests/test_combat.c $(GAME_SRC)
 	$(CC) $(CFLAGS) -o $@ tests/test_combat.c $(GAME_SRC) -lm

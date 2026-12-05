@@ -22,6 +22,7 @@ static int npc_state[NPC_LIFE_COUNT];
 static int npc_memory[NPC_LIFE_COUNT];
 static int npc_relation[NPC_LIFE_COUNT];
 static int npc_update_accum[NPC_LIFE_COUNT];
+static float npc_alert_t[NPC_LIFE_COUNT];
 static int npc_frame_counter = 0;
 
 static int npc_life_hour(void)
@@ -82,6 +83,7 @@ void npc_life_init(void)
     npc_memory[i] = 0;
     npc_relation[i] = 0;
     npc_update_accum[i] = 0;
+    npc_alert_t[i] = 0.0f;
   }
 }
 
@@ -90,6 +92,8 @@ void npc_life_update(float dt)
   int i;
   int hour = npc_life_hour();
   npc_frame_counter++;
+  for (i = 0; i < NPC_LIFE_COUNT; i++)
+    if (npc_alert_t[i] > 0.0f) npc_alert_t[i] -= dt;
 
   for (i = 0; i < NPC_LIFE_COUNT; i++) {
     float dx, dy, dist, step;
@@ -117,21 +121,22 @@ void npc_life_update(float dt)
         npc_state[i] = NPC_LIFE_WALKING;
     }
 
-    /* Perception: player proximity affects state and memory. */
+    /* Perception: player proximity affects state, memory, and alert timers. */
     {
       float ppd = npc_dist2(npc_x[i], npc_y[i], player.x, player.y);
       if (ppd < 100.0f * 100.0f) {
         npc_memory[i]++;
         if (npc_memory[i] > 1000) npc_memory[i] = 1000;
-        if (npc_relation[i] < -20) npc_state[i] = NPC_LIFE_AFRAID;
-        else npc_state[i] = NPC_LIFE_INVESTIGATING;
+        npc_alert_t[i] = 2.5f;
         npc_relation[i] -= 1;
         if (npc_relation[i] < -100) npc_relation[i] = -100;
       } else if (ppd < 260.0f * 260.0f) {
         npc_relation[i] += 1;
         if (npc_relation[i] > 100) npc_relation[i] = 100;
-        if (npc_state[i] == NPC_LIFE_INVESTIGATING || npc_state[i] == NPC_LIFE_AFRAID)
-          npc_state[i] = NPC_LIFE_IDLE;
+      }
+      if (npc_alert_t[i] > 0.0f) {
+        if (npc_relation[i] < -20) npc_state[i] = NPC_LIFE_AFRAID;
+        else npc_state[i] = NPC_LIFE_INVESTIGATING;
       }
     }
   }
@@ -150,6 +155,38 @@ int npc_life_get_state(int index)
 {
   if (index < 0 || index >= NPC_LIFE_COUNT) return NPC_LIFE_IDLE;
   return npc_state[index];
+}
+
+void npc_life_capture(SaveData *s)
+{
+  int i;
+  if (!s) return;
+  for (i = 0; i < NPC_LIFE_COUNT; i++) {
+    s->npc_x[i] = npc_x[i];
+    s->npc_y[i] = npc_y[i];
+    s->npc_yaw[i] = npc_yaw[i];
+    s->npc_state[i] = npc_state[i];
+    s->npc_memory[i] = npc_memory[i];
+    s->npc_relation[i] = npc_relation[i];
+  }
+}
+
+void npc_life_apply(const SaveData *s)
+{
+  int i;
+  if (!s) return;
+  for (i = 0; i < NPC_LIFE_COUNT; i++) {
+    npc_x[i] = s->npc_x[i];
+    npc_y[i] = s->npc_y[i];
+    npc_yaw[i] = s->npc_yaw[i];
+    npc_state[i] = s->npc_state[i];
+    npc_memory[i] = s->npc_memory[i];
+    npc_relation[i] = s->npc_relation[i];
+    npc_target_x[i] = npc_x[i];
+    npc_target_y[i] = npc_y[i];
+    npc_alert_t[i] = 0.0f;
+    npc_update_accum[i] = 0;
+  }
 }
 
 const char *npc_life_state_name(int state)

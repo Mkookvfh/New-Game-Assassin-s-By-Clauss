@@ -283,7 +283,9 @@ int quest_is_active(int id);
 int quest_is_complete(int id);
 
 /* ---- save / load ------------------------------------------------------ */
-#define SAVE_VERSION 2
+#define SAVE_VERSION 3
+#define NPC_LIFE_COUNT 7
+#define WORLD_EVENT_CAP 8
 #define SAVE_SLOT_COUNT 3
 typedef struct {
   int version;
@@ -296,6 +298,22 @@ typedef struct {
   int boss_defeated;
   int zone_id;
   int playtime_seconds;
+  /* living world: NPC state */
+  float npc_x[NPC_LIFE_COUNT];
+  float npc_y[NPC_LIFE_COUNT];
+  float npc_yaw[NPC_LIFE_COUNT];
+  int npc_state[NPC_LIFE_COUNT];
+  int npc_memory[NPC_LIFE_COUNT];
+  int npc_relation[NPC_LIFE_COUNT];
+  /* living world: event queue */
+  int event_count;
+  int event_type[WORLD_EVENT_CAP];
+  int event_npc_a[WORLD_EVENT_CAP];
+  int event_npc_b[WORLD_EVENT_CAP];
+  float event_x[WORLD_EVENT_CAP];
+  float event_y[WORLD_EVENT_CAP];
+  float event_timer[WORLD_EVENT_CAP];
+  int event_active[WORLD_EVENT_CAP];
   unsigned int checksum;
 } SaveData;
 int save_compute_checksum(const SaveData *s);

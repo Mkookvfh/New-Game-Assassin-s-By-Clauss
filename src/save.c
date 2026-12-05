@@ -3,6 +3,8 @@
 #include <string.h>
 #include <math.h>
 #include "game.h"
+#include "npc_life.h"
+#include "world_events.h"
 
 #if defined(__mips__)
 #include <libmc.h>
@@ -73,6 +75,41 @@ int save_validate(const SaveData *s)
     return 0;
   }
 
+  /* living world: NPC state */
+  for (i = 0; i < NPC_LIFE_COUNT; i++) {
+    if (!isfinite(s->npc_x[i]) || !isfinite(s->npc_y[i]) || !isfinite(s->npc_yaw[i]))
+      return 0;
+    if (s->npc_x[i] < 0.0f || s->npc_x[i] > (float)WORLD_W) return 0;
+    if (s->npc_y[i] < 0.0f || s->npc_y[i] > (float)WORLD_H) return 0;
+    if (s->npc_state[i] < NPC_LIFE_IDLE || s->npc_state[i] > NPC_LIFE_ANGRY) return 0;
+    if (s->npc_memory[i] < 0 || s->npc_memory[i] > 1000) return 0;
+    if (s->npc_relation[i] < -100 || s->npc_relation[i] > 100) return 0;
+  }
+
+  /* living world: event queue */
+  if (s->event_count < 0 || s->event_count > WORLD_EVENT_CAP) return 0;
+  {
+    int active_count = 0;
+    for (i = 0; i < WORLD_EVENT_CAP; i++) {
+      if (s->event_active[i] != 0 && s->event_active[i] != 1) return 0;
+      if (s->event_type[i] < WE_NONE || s->event_type[i] > WE_CELEBRATION) return 0;
+      if (s->event_npc_a[i] < -1 || s->event_npc_a[i] >= NPC_LIFE_COUNT) return 0;
+      if (s->event_npc_b[i] < -1 || s->event_npc_b[i] >= NPC_LIFE_COUNT) return 0;
+      if (!isfinite(s->event_x[i]) || !isfinite(s->event_y[i])) return 0;
+      if (s->event_active[i]) {
+        if (s->event_type[i] == WE_NONE) return 0;
+        if (s->event_x[i] < 0.0f || s->event_x[i] > (float)WORLD_W) return 0;
+        if (s->event_y[i] < 0.0f || s->event_y[i] > (float)WORLD_H) return 0;
+        if (s->event_timer[i] < 0.0f || s->event_timer[i] > 1000.0f) return 0;
+        active_count++;
+      } else {
+        if (s->event_type[i] != WE_NONE) return 0;
+        if (s->event_timer[i] != 0.0f) return 0;
+      }
+    }
+    if (active_count != s->event_count) return 0;
+  }
+
   return 1;
 }
 
@@ -104,6 +141,8 @@ void save_capture(SaveData *s)
   else if (player.y < 3260.0f) s->zone_id = 2;
   else s->zone_id = 3;
   s->playtime_seconds = (int)game_time;
+  npc_life_capture(s);
+  world_events_capture(s);
   s->checksum = (unsigned int)save_compute_checksum(s);
 }
 
@@ -130,6 +169,8 @@ void save_apply(const SaveData *s)
   }
   if (s->boss_defeated) quest_complete(4);
   game_time = (float)s->playtime_seconds;
+  npc_life_apply(s);
+  world_events_apply(s);
 }
 
 int save_exists(int slot)

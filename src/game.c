@@ -4,6 +4,7 @@
 #include <string.h>
 #include "game.h"
 #include "npc_life.h"
+#include "world_events.h"
 #include "audio.h"
 
 Cam cam;
@@ -272,6 +273,7 @@ void game_init(void)
   quest_init();
   quest_start(0);
   npc_life_init();
+  world_events_init();
   lock_target = -1;
   player.lock = 0;
   game_time = 0.0f;
@@ -1112,8 +1114,9 @@ void game_frame(float dt, const Input *in, int force_pause)
   camera_basis();
 
   if (!force_pause && !paused && started) {
-    npc_life_update(dt);
     game_time += dt;
+    npc_life_update(dt);
+    world_events_update(dt);
     player.hurt_t -= dt;
     if (player.hurt_t < 0.0f) player.hurt_t = 0.0f;
 
