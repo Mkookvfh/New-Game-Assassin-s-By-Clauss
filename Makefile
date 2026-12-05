@@ -9,7 +9,7 @@ EE_OBJS = build/ps2_main.o build/game.o build/world.o build/actors.o \
 
 EE_INCS    = -I$(PS2DEV)/gsKit/include -I$(PS2SDK)/ee/include -Isrc
 EE_LDFLAGS = -L$(PS2DEV)/gsKit/lib
-EE_LIBS    = -lgskit_toolkit -lgskit -ldmakit -lpad -laudsrv -lm
+EE_LIBS    = -lgskit_toolkit -lgskit -ldmakit -lpad -laudsrv -lmc -lm
 
 EE_CFLAGS = -O2 -G0 -fno-common -Wall -Wno-unused-parameter
 
