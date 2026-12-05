@@ -965,11 +965,14 @@ void game_frame(float dt, const Input *in, int force_pause)
       game_init();
       save_apply(&ls);
       if (ls.boss_defeated || quest_is_complete(4)) {
-        if (enemy_count > 7) {
-          enemies[7].alive = 0;
-          enemies[7].hp = 0.0f;
-          enemies[7].state = 6;
-          enemies[7].dead_t = 0.0f;
+        int i;
+        for (i = 0; i < enemy_count; i++) {
+          if (enemies[i].type == 1) {
+            enemies[i].alive = 0;
+            enemies[i].hp = 0.0f;
+            enemies[i].state = 6;
+            enemies[i].dead_t = 0.0f;
+          }
         }
         game_set_state(GS_ENDING);
       } else {
