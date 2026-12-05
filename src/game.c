@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "game.h"
+#include "audio.h"
 
 Cam cam;
 Player player;
@@ -577,6 +578,7 @@ static void player_update(float dt, const Input *in)
     if (player.atk_stage < 0.5f && prev < 0.34f && player.atk_t >= 0.34f) {
       /* the strike lands */
       int i;
+      int hit_played = 0;
       for (i = 0; i < enemy_count; i++) {
         Enemy *e = &enemies[i];
         float d, ang;
@@ -591,14 +593,17 @@ static void player_update(float dt, const Input *in)
         e->vx = sinf(player.yaw) * 210.0f;
         e->vy = -cosf(player.yaw) * 210.0f;
         spark_burst(e->x, e->y, 70.0f, 240.0f, 7, 255, 226, 170);
-        if (e->hp <= 0.0f) { e->alive = 0; e->state = 6; e->dead_t = 0.0f; }
+        if (!hit_played) { audio_play(SFX_HIT); hit_played = 1; }
+        if (e->hp > 0.0f) audio_play(SFX_ENEMY_HURT);
+        if (e->hp <= 0.0f) { e->alive = 0; e->state = 6; e->dead_t = 0.0f; audio_play(SFX_ENEMY_DEATH); }
       }
     }
     if (player.atk_t >= 1.0f) {
-      if (player.atk_stage < 0.5f && combo_queued && player.sta > 10.0f) {
+              if (player.atk_stage < 0.5f && combo_queued && player.sta > 10.0f) {
         player.atk_t = 0.0f;
         player.atk_stage = 1.0f;
         player.sta -= 10.0f;
+        audio_play(SFX_SWORD);
       } else {
         player.attacking = 0;
         player.atk_t = 0.0f;
@@ -712,7 +717,8 @@ static void enemies_update(float dt)
           player.x += sinf(e->yaw) * 14.0f;
           player.y += -cosf(e->yaw) * 14.0f;
           spark_burst(player.x, player.y, 74.0f, 190.0f, 6, 220, 90, 70);
-          if (player.hp <= 0.0f) { player.hp = 0.0f; player.dead = 1; player.dead_t = 0.0f; }
+          audio_play(SFX_PAIN);
+          if (player.hp <= 0.0f) { player.hp = 0.0f; player.dead = 1; player.dead_t = 0.0f; audio_play(SFX_PLAYER_DEATH); }
         }
       }
       if (e->strike <= 0.0f) { e->state = 4; e->recover = 0.62f; }
@@ -824,11 +830,11 @@ void game_frame(float dt, const Input *in, int force_pause)
   prev = *in;
 
   if (edge.start) {
-    if (!started) { started = 1; combo_queued = 0; }
-    else if (player.dead) { game_init(); started = 1; combo_queued = 0; }
-    else paused = !paused;
+    if (!started) { started = 1; combo_queued = 0; audio_play(SFX_START); }
+    else if (player.dead) { game_init(); started = 1; combo_queued = 0; audio_play(SFX_START); }
+    else { paused = !paused; audio_play(SFX_PAUSE); }
   }
-  if (edge.back && started) paused = !paused;
+  if (edge.back && started) { paused = !paused; audio_play(SFX_PAUSE); }
 
   camera_basis();
 
@@ -843,6 +849,7 @@ void game_frame(float dt, const Input *in, int force_pause)
       player.rolling = 1;
       player.roll_t = 0.0f;
       player.sta -= 16.0f;
+      audio_play(SFX_ROLL);
     }
     if (edge.attack && !player.rolling && !player.dead) {
       if (!player.attacking && player.sta > 6.0f) {
@@ -851,6 +858,7 @@ void game_frame(float dt, const Input *in, int force_pause)
         player.atk_stage = 0.0f;
         player.sta -= 6.0f;
         combo_queued = 0;
+        audio_play(SFX_SWORD);
       } else if (player.attacking && player.atk_stage < 0.5f && player.atk_t > 0.45f) {
         combo_queued = 1;
       }
@@ -861,6 +869,7 @@ void game_frame(float dt, const Input *in, int force_pause)
       player.hp += 42.0f;
       if (player.hp > player.maxhp) player.hp = player.maxhp;
       spark_burst(player.x, player.y, 60.0f, 120.0f, 6, 200, 240, 190);
+      audio_play(SFX_POTION);
     }
 
     player_update(dt, &edge);

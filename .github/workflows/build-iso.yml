@@ -1,0 +1,44 @@
+name: Build PS2 ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-iso:
+    name: Build PS2 ISO
+    runs-on: ubuntu-latest
+    container:
+      image: ps2dev/ps2dev:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build ELF
+        run: |
+          export PS2DEV=/usr/local/ps2dev
+          export PS2SDK=$PS2DEV/ps2sdk
+          export GSKIT=$PS2DEV/gsKit
+          export PATH=$PS2DEV/ee/bin:$PS2DEV/bin:$PS2SDK/bin:$PATH
+          make
+
+      - name: Package ISO
+        run: |
+          apk add --no-cache cdrkit
+          export PS2DEV=/usr/local/ps2dev
+          export PS2SDK=$PS2DEV/ps2sdk
+          export GSKIT=$PS2DEV/gsKit
+          export PATH=$PS2DEV/ee/bin:$PS2DEV/bin:$PS2SDK/bin:$PATH
+          mips64r5900el-ps2-elf-strip --strip-all ashen-knight.elf -o ASHEN.ELF
+          mkdir -p dist_iso
+          cp ASHEN.ELF SYSTEM.CNF dist_iso/
+          genisoimage -iso-level 1 -sysid PLAYSTATION -V ASHENKNIGHT -no-pad \
+            -o ashen-knight.iso dist_iso
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: ashen-knight-iso
+          path: ashen-knight.iso
+          if-no-files-found: error

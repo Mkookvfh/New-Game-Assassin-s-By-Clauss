@@ -39,7 +39,9 @@
 - เงานุ่มใต้ตัวละคร, billboard เปลวไฟ/เรืองแสง, เอฟเฟกต์ประกายไฟ
 - **ชาวเมือง NPC 7 คน** เดินไปมาในเมือง/ท่าเรือ ถือตะเกียงที่ส่องไฟจริง (มี point light ติดตัว)
 - ไฟคบเพลิงมี "แอ่งแสง" บนพื้นแยกจากเปลวไฟ ทำให้แสงติดพื้นไม่ลามเป็นแท่งขาว
-- **เสียง: ยังไม่มี** — ดูหัวข้อข้อจำกัดด้านล่าง (ข้อนี้ผมไม่แต่งเติมให้ดูดีเกินจริง)
+- **เสียง: audsrv + ADPCM** — บน PS2 เล่นเสียงผ่าน audsrv (IOP module) + คลังเสียง ADPCM
+  ที่ฝังในไบนารี (ดาบ, โดนฟัน, ศัตรูเจ็บ/ตาย, กลิ้ง, ยา, เริ่มเกม, พัก, ผู้เล่นเจ็บ/ตาย)
+  เล่นผ่าน SPU2 voice channel; preview บน PC เป็น no-op (ไม่จำลอง SPU2)
 
 ---
 
@@ -149,7 +151,11 @@ src/actors.c      โมเดลอัศวิน/ศัตรู, อนิ�
 src/mesh.c        face list, transform, vertex/flat lighting, env term, painter sort
 src/font.c        ฟอนต์ 5×7 ที่สร้างเป็น texture strip
 src/materials_data.c  atlas 256×256 (16 วัสดุ) อบมาในไบนารี
-src/ps2_main.c    backend ของ PS2: gsKit, DMA, แพด, boot
+src/ps2_main.c    backend ของ PS2: gsKit, DMA, แพด, audsrv, boot
+src/audio.h       อินเทอร์เฟซเสียง (platform independent)
+src/audio_ps2.c   backend เสียง PS2: audsrv + ADPCM
+src/audio_null.c  backend เสียง no-op สำหรับ preview บน PC
+src/sfx_data.h/c  คลังเสียง ADPCM ที่ฝังในไบนารี (สร้างด้วย tools/gen_sfx.py)
 tools/preview_host.c  backend สำหรับ PC (software rasteriser) ใช้ทำ look-dev
 ```
 
@@ -179,14 +185,13 @@ make -f Makefile.preview            # -> ./preview (ใช้ gcc ปกติ)
 
 ## ข้อจำกัด (ตามจริง)
 
-1. **ยังไม่มีเสียง** — โจทย์ข้อ 4 ระบุ "เสียงประกอบ"; ผมทำแสง/หมอก/ท้องฟ้าเสร็จ
-   แต่ยังไม่ได้ต่อ audsrv + คลังเสียง ADPCM จึงยังเงียบอยู่ ถ้าต้องการ ผมทำต่อได้
-2. **Painter's algorithm** มีอาการ face ซ้อนผิดลำดับได้ในมุมกล้องแปลก ๆ (เป็นข้อจำกัดของเทคนิคนี้)
-3. โค้ด backend ของ PS2 (`ps2_main.c`: gsKit, DMA, แพด) **คอมไพล์และแพ็กเป็น ISO สำเร็จ**
+1. **Painter's algorithm** มีอาการ face ซ้อนผิดลำดับได้ในมุมกล้องแปลก ๆ (เป็นข้อจำกัดของเทคนิคนี้)
+2. โค้ด backend ของ PS2 (`ps2_main.c`: gsKit, DMA, แพด, audsrv) **คอมไพล์และแพ็กเป็น ISO สำเร็จ**
    แต่ในสภาพแวดล้อมนี้ไม่มีเครื่อง PS2/PCSX2 ให้รันจริง ภาพที่แนบมาจาก backend บน PC
-   ที่ใช้โค้ดฉาก/แสง/กล้องชุดเดียวกัน — จึงยังไม่ได้ยืนยันบนฮาร์ดแวร์จริง
-4. ความละเอียด 640×448 NTSC, ไม่มีตัวเลือก video mode อื่น
-5. เนื้อหาเป็น demo โลกเดียว ไม่มีระบบเซฟ/โหลด
+   ที่ใช้โค้ดฉาก/แสง/กล้องชุดเดียวกัน — จึงยังไม่ได้ยืนยันบนฮาร์ดแวร์จริง (รวมถึงเสียง audsrv)
+3. ความละเอียด 640×448 NTSC, ไม่มีตัวเลือก video mode อื่น
+4. เนื้อหาเป็น demo โลกเดียว ไม่มีระบบเซฟ/โหลด
+5. preview บน PC (`tools/preview_host.c`) ไม่เล่นเสียง เพราะไม่จำลอง SPU2; ใช้ตรวจภาพเท่านั้น
 
 ---
 

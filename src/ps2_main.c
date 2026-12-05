@@ -22,13 +22,17 @@
 #include <dmaKit.h>
 #include <gsToolkit.h>
 #include <libpad.h>
+#include <audsrv.h>
 
 #include "game.h"
+#include "audio.h"
 
 extern unsigned char irx_sio2man[];
 extern unsigned int size_irx_sio2man;
 extern unsigned char irx_padman[];
 extern unsigned int size_irx_padman;
+extern unsigned char irx_audsrv[];
+extern unsigned int size_irx_audsrv;
 
 /* ------------------------------------------------------------------ video */
 
@@ -367,11 +371,17 @@ int main(int argc, char **argv)
 
   SifInitRpc(0);
 
+  /* audio: LIBSD lives in ROM, audsrv is embedded via bin2c */
+  SifLoadModule("rom0:LIBSD", 0, NULL);
+  load_module(irx_audsrv, size_irx_audsrv, "audsrv");
+
   init_video();
   boot_stage(1);
 
   game_init();
   boot_stage(2);
+
+  audio_init();
 
   for (;;) {
     if (!pad_done && frames >= 2) {
