@@ -31,6 +31,9 @@ static float save_notify_t;
 static int save_slot = 0;
 static char save_msg[64] = {0};
 static float save_msg_t = 0.0f;
+static float slot_prev_my = 0.0f;
+int game_get_save_slot(void) { return save_slot; }
+const char *game_get_save_msg(void) { return save_msg; }
 
 /* ------------------------------------------------------------------ camera */
 
@@ -979,6 +982,7 @@ void game_frame(float dt, const Input *in, int force_pause)
   static float ember_t, dust_acc;
   float saved_pitch, saved_dist;
   Input edge;
+  int slot_nav_down = 0, slot_nav_up = 0;
 
   if (dt > 0.1f) dt = 0.1f;
   if (save_notify_t > 0.0f) save_notify_t -= dt;
@@ -1004,7 +1008,10 @@ void game_frame(float dt, const Input *in, int force_pause)
   edge.start = (in->start && !prev.start) ? 1 : 0;
   edge.lock = (in->lock && !prev.lock) ? 1 : 0;
   edge.back = (in->back && !prev.back) ? 1 : 0;
+  slot_nav_down = (in->my > 0.5f && slot_prev_my <= 0.5f);
+  slot_nav_up = (in->my < -0.5f && slot_prev_my >= -0.5f);
   prev = *in;
+  slot_prev_my = in->my;
 
   if (edge.start) {
     if (game_state == GS_TITLE || game_state == GS_MENU) { game_set_state(GS_GAMEPLAY); combo_queued = 0; audio_play(SFX_START); }
@@ -1034,9 +1041,9 @@ void game_frame(float dt, const Input *in, int force_pause)
     if (edge.roll) {
       game_set_state(game_state == GS_SAVE_SELECT ? GS_PAUSE : GS_TITLE);
       audio_play(SFX_PAUSE);
-    } else if (in->my > 0.5f && !prev.my) { /* down */
+    } else if (slot_nav_down) { /* down */
       if (save_slot < SAVE_SLOT_COUNT - 1) save_slot++;
-    } else if (in->my < -0.5f && !prev.my) { /* up */
+    } else if (slot_nav_up) { /* up */
       if (save_slot > 0) save_slot--;
     }
   }

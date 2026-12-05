@@ -239,6 +239,8 @@ void game_set_state(GameState s);
 void combat_strike(Player *p, Enemy *enemies, int count);
 void enemy_ai_update(Enemy *e, Player *p, float dt);
 GameState game_get_state(void);
+int game_get_save_slot(void);
+const char *game_get_save_msg(void);
 
 /* ---- inventory / equipment ------------------------------------------- */
 #define INV_MAX 32
