@@ -506,6 +506,22 @@ static void draw_hud(void)
   num(buf, (int)player.potions);
   plat_text(224.0f + text_width("VIALS X", 1.0f) + 8.0f, 26.0f, 1.0f, buf, 226, 200, 140, 128);
 
+  /* active quest tracker */
+  {
+    int qi;
+    for (qi = 0; qi < QUEST_COUNT; qi++) {
+      if (quests[qi].state == Q_ACTIVE) {
+        char qbuf[96];
+        if (quests[qi].target > 1)
+          snprintf(qbuf, sizeof(qbuf), "QUEST: %s (%d/%d)", quests[qi].title, quests[qi].progress, quests[qi].target);
+        else
+          snprintf(qbuf, sizeof(qbuf), "QUEST: %s", quests[qi].title);
+        plat_text(SCR_W - text_width(qbuf, 1.0f) - 22.0f, 26.0f, 1.0f, qbuf, 200, 190, 160, 118);
+        break;
+      }
+    }
+  }
+
   /* enemy health pips over the head */
   for (i = 0; i < enemy_count; i++) {
     Enemy *e = &enemies[i];
