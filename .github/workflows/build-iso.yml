@@ -1,5 +1,9 @@
 name: Build PS2 ISO
 
+permissions:
+  issues: write
+  contents: read
+
 on:
   workflow_dispatch:
   push:
@@ -24,13 +28,21 @@ jobs:
           export PATH=$PS2DEV/ee/bin:$PS2DEV/bin:$PS2SDK/bin:$PATH
           make 2>&1 | tee build.log
 
-      - name: Upload build log on failure
+      - name: Create issue with build log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/github-script@v7
         with:
-          name: build-log
-          path: build.log
-          if-no-files-found: ignore
+          script: |
+            const fs = require('fs');
+            let log = 'no build.log';
+            try { log = fs.readFileSync('build.log','utf8'); } catch (e) { log = String(e); }
+            if (log.length > 60000) log = log.slice(-60000);
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'PS2 build failure (auto)',
+              body: 'Build ELF failed. Last log:\n\n```\n' + log + '\n```'
+            });
 
       - name: Package ISO
         run: |
