@@ -5,6 +5,7 @@
 
 #if defined(__mips__)
 #include <libmc.h>
+#include <fcntl.h>
 #endif
 
 int save_compute_checksum(const SaveData *s)
@@ -88,9 +89,9 @@ int save_write(int slot)
   {
     char name[64];
     int fd;
-    mcInit();
+    mcInit(0);
     snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
-    fd = mcOpen(0, 0, name, 0);
+    fd = mcOpen(0, 0, name, O_WRONLY | O_CREAT | O_TRUNC);
     if (fd < 0) return 0;
     if (mcWrite(fd, &s, sizeof(s)) != (int)sizeof(s)) { mcClose(fd); return 0; }
     mcClose(fd);
@@ -117,9 +118,9 @@ int save_read(int slot, SaveData *out)
   {
     char name[64];
     int fd, n;
-    mcInit();
+    mcInit(0);
     snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
-    fd = mcOpen(0, 0, name, 0);
+    fd = mcOpen(0, 0, name, O_RDONLY);
     if (fd < 0) return 0;
     n = mcRead(fd, out, sizeof(*out));
     mcClose(fd);
