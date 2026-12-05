@@ -85,8 +85,36 @@ void save_apply(const SaveData *s)
   game_time = (float)s->playtime_seconds;
 }
 
+int save_exists(int slot)
+{
+  if (slot < 0 || slot >= SAVE_SLOT_COUNT) return 0;
+#if defined(__mips__)
+  {
+    char name[64];
+    int fd;
+    mcInit(0);
+    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    fd = mcOpen(0, 0, name, O_RDONLY);
+    if (fd < 0) return 0;
+    mcClose(fd);
+    return 1;
+  }
+#else
+  {
+    char name[64];
+    FILE *f;
+    snprintf(name, sizeof(name), "ashen_slot%d.sav", slot);
+    f = fopen(name, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+  }
+#endif
+}
+
 int save_write(int slot)
 {
+  if (slot < 0 || slot >= SAVE_SLOT_COUNT) return 0;
   SaveData s;
   save_capture(&s);
 #if defined(__mips__)
@@ -117,7 +145,7 @@ int save_write(int slot)
 
 int save_read(int slot, SaveData *out)
 {
-  if (!out) return 0;
+  if (!out || slot < 0 || slot >= SAVE_SLOT_COUNT) return 0;
 #if defined(__mips__)
   {
     char name[64];

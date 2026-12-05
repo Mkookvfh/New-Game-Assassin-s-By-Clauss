@@ -108,6 +108,33 @@ int main(void)
     assert(quest_is_complete(4));
   }
 
+  /* slot validation and existence checks */
+  {
+    SaveData dummy;
+    memset(&dummy, 0, sizeof(dummy));
+    assert(save_write(-1) == 0);
+    assert(save_write(SAVE_SLOT_COUNT) == 0);
+    assert(save_read(-1, &dummy) == 0);
+    assert(save_read(SAVE_SLOT_COUNT, &dummy) == 0);
+    assert(save_exists(-1) == 0);
+    assert(save_exists(SAVE_SLOT_COUNT) == 0);
+    assert(save_exists(2) == 0);
+    assert(save_write(2) == 1);
+    assert(save_exists(2) == 1);
+    assert(save_read(2, &dummy) == 1);
+  }
+
+  /* boss defeat is false when quest 4 is not complete */
+  {
+    SaveData s3;
+    game_time = 10.0f;
+    quest_init();
+    save_capture(&s3);
+    assert(s3.boss_defeated == 0);
+    assert(s3.playtime_seconds == 10);
+    assert(save_validate(&s3));
+  }
+
   printf("host logic tests: PASS\n");
   return 0;
 }

@@ -225,6 +225,8 @@ typedef enum {
   GS_GAMEPLAY,
   GS_PAUSE,
   GS_INVENTORY,
+  GS_SAVE_SELECT,
+  GS_LOAD_SELECT,
   GS_DIALOGUE,
   GS_GAME_OVER,
   GS_ENDING
@@ -280,6 +282,7 @@ int quest_is_complete(int id);
 
 /* ---- save / load ------------------------------------------------------ */
 #define SAVE_VERSION 1
+#define SAVE_SLOT_COUNT 3
 typedef struct {
   int version;
   float player_x, player_y, player_z, player_yaw;
@@ -296,6 +299,7 @@ int save_compute_checksum(const SaveData *s);
 int save_validate(const SaveData *s);
 int save_write(int slot);
 int save_read(int slot, SaveData *out);
+int save_exists(int slot);
 void save_apply(const SaveData *s);
 void save_capture(SaveData *s);
 

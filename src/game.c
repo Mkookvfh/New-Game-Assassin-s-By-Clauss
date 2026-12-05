@@ -1,5 +1,6 @@
 /* THE ASHEN KNIGHT — camera, input, combat, HUD. */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "game.h"
 #include "audio.h"
@@ -27,6 +28,9 @@ static int combo_queued;
 static float zone_name_t;
 static int zone_id;
 static float save_notify_t;
+static int save_slot = 0;
+static char save_msg[64] = {0};
+static float save_msg_t = 0.0f;
 
 /* ------------------------------------------------------------------ camera */
 
@@ -482,7 +486,7 @@ static void draw_hud(void)
     w = text_width(t4, 1.0f);
     plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H - 44.0f, 1.0f, t4, 150, 146, 138, 100);
     {
-      const char *t5 = "TRIANGLE LOAD LAST SAVE";
+      const char *t5 = "TRIANGLE LOAD GAME";
       float w5 = text_width(t5, 1.0f);
       plat_text(SCR_W * 0.5f - w5 * 0.5f, SCR_H - 62.0f, 1.0f, t5, 150, 146, 138, 100);
     }
@@ -587,6 +591,34 @@ static void draw_hud(void)
       plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H - 32.0f, 1.0f, t, 150, 146, 138, 100);
     }
     return;
+  }
+
+  if (game_state == GS_SAVE_SELECT || game_state == GS_LOAD_SELECT) {
+    int i;
+    const char *title = game_state == GS_SAVE_SELECT ? "SAVE GAME" : "LOAD GAME";
+    float w = text_width(title, 2.0f);
+    plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 8, 10, 16, 160);
+    plat_text(SCR_W * 0.5f - w * 0.5f, 40.0f, 2.0f, title, 230, 220, 190, 128);
+    for (i = 0; i < SAVE_SLOT_COUNT; i++) {
+      char line[32];
+      float y = 100.0f + i * 34.0f;
+      int selected = (i == save_slot);
+      snprintf(line, sizeof(line), "SLOT %d  %s", i, save_exists(i) ? "SAVED" : "EMPTY");
+      if (selected) plat_rect(SCR_W * 0.5f - 150.0f, y - 6.0f, 300.0f, 26.0f, 40, 44, 60, 150);
+      plat_text(SCR_W * 0.5f - 130.0f, y, 1.2f, line, selected ? 240 : 180, selected ? 225 : 175, selected ? 190 : 150, 128);
+    }
+    {
+      const char *hint = game_state == GS_SAVE_SELECT ? "UP/DOWN SELECT  START SAVE  CIRCLE CANCEL" : "UP/DOWN SELECT  START/X LOAD  CIRCLE CANCEL";
+      float w2 = text_width(hint, 1.0f);
+      plat_text(SCR_W * 0.5f - w2 * 0.5f, SCR_H - 36.0f, 1.0f, hint, 150, 146, 138, 100);
+    }
+    return;
+  }
+
+  if (save_msg_t > 0.0f && save_msg[0]) {
+    float w = text_width(save_msg, 1.2f);
+    plat_rect(SCR_W * 0.5f - w * 0.5f - 16.0f, 18.0f, w + 32.0f, 24.0f, 12, 14, 20, 150);
+    plat_text(SCR_W * 0.5f - w * 0.5f, 22.0f, 1.2f, save_msg, 230, 210, 170, 128);
   }
 
   if (save_notify_t > 0.0f) {
@@ -864,6 +896,26 @@ static void enemies_update(float dt)
   }
 }
 
+/* apply a validated save, including the special end-game case */
+static void apply_loaded_save(const SaveData *ls)
+{
+  int i;
+  game_init();
+  save_apply(ls);
+  if (ls->boss_defeated || quest_is_complete(4)) {
+    for (i = 0; i < enemy_count; i++)
+      if (enemies[i].type == 1) {
+        enemies[i].alive = 0;
+        enemies[i].hp = 0.0f;
+        enemies[i].state = 6;
+        enemies[i].dead_t = 0.0f;
+      }
+    game_set_state(GS_ENDING);
+  } else {
+    game_set_state(GS_GAMEPLAY);
+  }
+}
+
 /* ------------------------------------------------------------------ frame */
 
 static void lock_update(float dt, const Input *in)
@@ -930,9 +982,12 @@ void game_frame(float dt, const Input *in, int force_pause)
 
   if (dt > 0.1f) dt = 0.1f;
   if (save_notify_t > 0.0f) save_notify_t -= dt;
-  paused = (game_state == GS_PAUSE || game_state == GS_INVENTORY);
+  if (save_msg_t > 0.0f) save_msg_t -= dt;
+  paused = (game_state == GS_PAUSE || game_state == GS_INVENTORY ||
+            game_state == GS_SAVE_SELECT || game_state == GS_LOAD_SELECT);
   started = (game_state == GS_GAMEPLAY || game_state == GS_PAUSE || game_state == GS_GAME_OVER ||
-             game_state == GS_INVENTORY);
+             game_state == GS_INVENTORY || game_state == GS_SAVE_SELECT ||
+             game_state == GS_LOAD_SELECT);
 
   /* the title wants a wider, lower composition so the hero sits below the
      title block instead of behind it */
@@ -958,37 +1013,63 @@ void game_frame(float dt, const Input *in, int force_pause)
     else if (game_state == GS_PAUSE) { game_set_state(GS_GAMEPLAY); audio_play(SFX_PAUSE); }
     else if (game_state == GS_ENDING) { game_set_state(GS_TITLE); }
   }
-  /* Triangle (potion edge) on the title screen loads the last save slot. */
+  /* Triangle on the title screen opens load slot selection. */
   if (edge.potion && (game_state == GS_TITLE || game_state == GS_MENU)) {
-    SaveData ls;
-    if (save_read(0, &ls)) {
-      game_init();
-      save_apply(&ls);
-      if (ls.boss_defeated || quest_is_complete(4)) {
-        int i;
-        for (i = 0; i < enemy_count; i++) {
-          if (enemies[i].type == 1) {
-            enemies[i].alive = 0;
-            enemies[i].hp = 0.0f;
-            enemies[i].state = 6;
-            enemies[i].dead_t = 0.0f;
-          }
-        }
-        game_set_state(GS_ENDING);
-      } else {
-        game_set_state(GS_GAMEPLAY);
-      }
-      combo_queued = 0;
-      audio_play(SFX_START);
-    }
+    save_slot = 0;
+    game_set_state(GS_LOAD_SELECT);
+    audio_play(SFX_PAUSE);
   }
   if (edge.back && started && (game_state == GS_GAMEPLAY || game_state == GS_PAUSE)) {
     if (game_state == GS_GAMEPLAY) { game_set_state(GS_PAUSE); audio_play(SFX_PAUSE); }
     else if (game_state == GS_PAUSE) {
-      if (save_write(0)) { save_notify_t = 2.0f; audio_play(SFX_PAUSE); }
+      save_slot = 0;
+      game_set_state(GS_SAVE_SELECT);
+      audio_play(SFX_PAUSE);
     }
   }
   if (edge.potion && game_state == GS_PAUSE) { game_set_state(GS_INVENTORY); audio_play(SFX_PAUSE); }
+
+  /* slot selection navigation */
+  if (game_state == GS_SAVE_SELECT || game_state == GS_LOAD_SELECT) {
+    if (edge.roll) {
+      game_set_state(game_state == GS_SAVE_SELECT ? GS_PAUSE : GS_TITLE);
+      audio_play(SFX_PAUSE);
+    } else if (in->my > 0.5f && !prev.my) { /* down */
+      if (save_slot < SAVE_SLOT_COUNT - 1) save_slot++;
+    } else if (in->my < -0.5f && !prev.my) { /* up */
+      if (save_slot > 0) save_slot--;
+    }
+  }
+
+  /* confirm save */
+  if (edge.start && game_state == GS_SAVE_SELECT) {
+    if (save_write(save_slot)) {
+      snprintf(save_msg, sizeof(save_msg), "SAVED SLOT %d", save_slot);
+      save_msg_t = 2.5f;
+      save_notify_t = 2.0f;
+      audio_play(SFX_PAUSE);
+    } else {
+      snprintf(save_msg, sizeof(save_msg), "SAVE FAILED SLOT %d", save_slot);
+      save_msg_t = 3.0f;
+    }
+    game_set_state(GS_PAUSE);
+  }
+  /* confirm load */
+  if ((edge.start || edge.attack) && game_state == GS_LOAD_SELECT) {
+    SaveData ls;
+    if (save_exists(save_slot) && save_read(save_slot, &ls)) {
+      apply_loaded_save(&ls);
+      snprintf(save_msg, sizeof(save_msg), "LOADED SLOT %d", save_slot);
+      save_msg_t = 2.5f;
+      combo_queued = 0;
+      audio_play(SFX_START);
+    } else {
+      snprintf(save_msg, sizeof(save_msg), "NO SAVE IN SLOT %d", save_slot);
+      save_msg_t = 3.0f;
+      game_set_state(GS_TITLE);
+    }
+  }
+
   if ((edge.start || edge.back) && game_state == GS_INVENTORY) { game_set_state(GS_GAMEPLAY); audio_play(SFX_PAUSE); }
 
   camera_basis();
