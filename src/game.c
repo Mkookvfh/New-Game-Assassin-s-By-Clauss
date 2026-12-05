@@ -235,6 +235,7 @@ void game_init(void)
   player.hp = player.maxhp = 100.0f;
   player.sta = 100.0f;
   player.potions = 3.0f;
+  inv_clear();
   inv_add(ITEM_POTION, 3);
   inv_add(ITEM_SWORD_IRON, 1);
 
@@ -259,7 +260,6 @@ void game_init(void)
   started = 0;
   paused = 0;
   game_state = GS_TITLE;
-  inv_clear();
   quest_init();
   quest_start(0);
   lock_target = -1;
@@ -622,6 +622,123 @@ static void draw_hud(void)
 
 /* ---------------------------------------------------------------- player */
 
+/* one sword strike: damage, stagger and knockback for every enemy in range.
+   Kept separate from player_update so the combat rule can be unit tested. */
+void combat_strike(Player *p, Enemy *enemies, int count)
+{
+  int i;
+  int hit_played = 0;
+  for (i = 0; i < count; i++) {
+    Enemy *e = &enemies[i];
+    float d, ang;
+    if (!e->alive) continue;
+    d = sqrtf(dist2(e->x, e->y, p->x, p->y));
+    if (d > 128.0f) continue;
+    ang = wrap_pi(atan2f(e->x - p->x, -(e->y - p->y)) - p->yaw);
+    if (ang > 1.25f || ang < -1.25f) continue;
+    e->hp -= e->type ? 30.0f : 26.0f;
+    e->hurt = 0.26f;
+    e->state = 5;
+    e->vx = sinf(p->yaw) * 210.0f;
+    e->vy = -cosf(p->yaw) * 210.0f;
+    spark_burst(e->x, e->y, 70.0f, 240.0f, 7, 255, 226, 170);
+    if (!hit_played) { audio_play(SFX_HIT); hit_played = 1; }
+    if (e->hp > 0.0f) audio_play(SFX_ENEMY_HURT);
+    if (e->hp <= 0.0f) {
+      e->alive = 0;
+      e->state = 6;
+      e->dead_t = 0.0f;
+      audio_play(SFX_ENEMY_DEATH);
+      if (e->type) { quest_complete(4); game_set_state(GS_ENDING); }
+    }
+  }
+}
+
+/* one enemy brain tick.  Separation is handled by the caller. */
+void enemy_ai_update(Enemy *e, Player *p, float dt)
+{
+  float d, ang;
+
+  if (!e->alive) {
+    e->dead_t += dt;
+    e->x += e->vx * dt;
+    e->y += e->vy * dt;
+    e->vx *= 0.88f;
+    e->vy *= 0.88f;
+    return;
+  }
+  if (e->hurt > 0.0f) e->hurt -= dt;
+  if (e->x != e->x) e->x = p->x;
+  d = sqrtf(dist2(e->x, e->y, p->x, p->y));
+  ang = atan2f(p->x - e->x, -(p->y - e->y));
+
+  if (e->state == 5) {
+    e->x += e->vx * dt;
+    e->y += e->vy * dt;
+    e->vx *= 0.85f;
+    e->vy *= 0.85f;
+    if (e->hurt <= 0.0f) e->state = 0;
+    e->anim += dt * 2.0f;
+    return;
+  }
+
+  if (p->dead) { e->state = 0; e->anim += dt * 1.0f; return; }
+
+  if (e->state == 0) {
+    e->cd -= dt;
+    e->yaw = approach_angle(e->yaw, ang, 2.4f, dt);
+    if (d < 760.0f) e->state = 1;
+    e->anim += dt * 1.0f;
+  } else if (e->state == 1) {
+    e->yaw = approach_angle(e->yaw, ang, 5.5f, dt);
+    if (d > 780.0f) {
+      e->state = 0;
+    } else if (d > 104.0f) {
+      float spd = (e->type ? 74.0f : 68.0f);
+      float nx = e->x + (p->x - e->x) / (d + 0.001f) * spd * dt;
+      float ny = e->y + (p->y - e->y) / (d + 0.001f) * spd * dt;
+      if (!tile_solid_at(nx, e->y)) e->x = nx;
+      if (!tile_solid_at(e->x, ny)) e->y = ny;
+      e->anim += spd * dt * 0.09f;
+    } else if (e->cd <= 0.0f) {
+      e->state = 2;
+      e->windup = 0.45f;
+    }
+  } else if (e->state == 2) {
+    e->windup -= dt;
+    e->yaw = approach_angle(e->yaw, ang, 3.0f, dt);
+    if (e->windup <= 0.0f) { e->state = 3; e->strike = 0.24f; }
+  } else if (e->state == 3) {
+    float prev = e->strike;
+    e->strike -= dt;
+    if (prev > 0.15f && e->strike <= 0.15f) {
+      float a2 = wrap_pi(atan2f(p->x - e->x, -(p->y - e->y)) - e->yaw);
+      if (d < 132.0f && a2 < 1.1f && a2 > -1.1f && !p->rolling) {
+        float dmg = e->type ? 15.0f : 9.0f;
+        p->hp -= dmg;
+        p->hurt_t = 0.3f;
+        p->x += sinf(e->yaw) * 14.0f;
+        p->y += -cosf(e->yaw) * 14.0f;
+        spark_burst(p->x, p->y, 74.0f, 190.0f, 6, 220, 90, 70);
+        audio_play(SFX_PAIN);
+        if (p->hp <= 0.0f) {
+          p->hp = 0.0f;
+          p->dead = 1;
+          p->dead_t = 0.0f;
+          game_set_state(GS_GAME_OVER);
+          audio_play(SFX_PLAYER_DEATH);
+        }
+      }
+    }
+    if (e->strike <= 0.0f) { e->state = 4; e->recover = 0.62f; }
+  } else if (e->state == 4) {
+    e->recover -= dt;
+    if (e->recover <= 0.0f) { e->state = 1; e->cd = 0.9f + frand() * 0.7f; }
+  }
+}
+
+/* ---------------------------------------------------------------- player */
+
 static void player_update(float dt, const Input *in)
 {
   float inx = in->mx, iny = in->my;
@@ -666,26 +783,7 @@ static void player_update(float dt, const Input *in)
     player.atk_t += dt / dur;
     if (player.atk_stage < 0.5f && prev < 0.34f && player.atk_t >= 0.34f) {
       /* the strike lands */
-      int i;
-      int hit_played = 0;
-      for (i = 0; i < enemy_count; i++) {
-        Enemy *e = &enemies[i];
-        float d, ang;
-        if (!e->alive) continue;
-        d = sqrtf(dist2(e->x, e->y, player.x, player.y));
-        if (d > 128.0f) continue;
-        ang = wrap_pi(atan2f(e->x - player.x, -(e->y - player.y)) - player.yaw);
-        if (ang > 1.25f || ang < -1.25f) continue;
-        e->hp -= e->type ? 30.0f : 26.0f;
-        e->hurt = 0.26f;
-        e->state = 5;
-        e->vx = sinf(player.yaw) * 210.0f;
-        e->vy = -cosf(player.yaw) * 210.0f;
-        spark_burst(e->x, e->y, 70.0f, 240.0f, 7, 255, 226, 170);
-        if (!hit_played) { audio_play(SFX_HIT); hit_played = 1; }
-        if (e->hp > 0.0f) audio_play(SFX_ENEMY_HURT);
-        if (e->hp <= 0.0f) { e->alive = 0; e->state = 6; e->dead_t = 0.0f; audio_play(SFX_ENEMY_DEATH); if (e->type) { quest_complete(4); game_set_state(GS_ENDING); } }
-      }
+      combat_strike(&player, enemies, enemy_count);
     }
     if (player.atk_t >= 1.0f) {
               if (player.atk_stage < 0.5f && combo_queued && player.sta > 10.0f) {
@@ -744,77 +842,8 @@ static void enemies_update(float dt)
 
   for (i = 0; i < enemy_count; i++) {
     Enemy *e = &enemies[i];
-    float d, ang;
 
-    if (!e->alive) {
-      e->dead_t += dt;
-      e->x += e->vx * dt;
-      e->y += e->vy * dt;
-      e->vx *= 0.88f;
-      e->vy *= 0.88f;
-      continue;
-    }
-    if (e->hurt > 0.0f) e->hurt -= dt;
-    if (e->x != e->x) e->x = player.x;   /* paranoia against NaN */
-    d = sqrtf(dist2(e->x, e->y, player.x, player.y));
-    ang = atan2f(player.x - e->x, -(player.y - e->y));
-
-    if (e->state == 5) {
-      e->x += e->vx * dt;
-      e->y += e->vy * dt;
-      e->vx *= 0.85f;
-      e->vy *= 0.85f;
-      if (e->hurt <= 0.0f) e->state = 0;
-      e->anim += dt * 2.0f;
-      continue;
-    }
-
-    if (player.dead) { e->state = 0; e->anim += dt * 1.0f; continue; }
-
-    if (e->state == 0) {
-      e->cd -= dt;
-      e->yaw = approach_angle(e->yaw, ang, 2.4f, dt);
-      if (d < 760.0f) e->state = 1;
-      e->anim += dt * 1.0f;
-    } else if (e->state == 1) {
-      e->yaw = approach_angle(e->yaw, ang, 5.5f, dt);
-      if (d > 780.0f) { e->state = 0; }
-      else if (d > 104.0f) {
-        float spd = (e->type ? 74.0f : 68.0f);
-        float nx = e->x + (player.x - e->x) / (d + 0.001f) * spd * dt;
-        float ny = e->y + (player.y - e->y) / (d + 0.001f) * spd * dt;
-        if (!tile_solid_at(nx, e->y)) e->x = nx;
-        if (!tile_solid_at(e->x, ny)) e->y = ny;
-        e->anim += spd * dt * 0.09f;
-      } else if (e->cd <= 0.0f) {
-        e->state = 2;
-        e->windup = 0.45f;
-      }
-    } else if (e->state == 2) {
-      e->windup -= dt;
-      e->yaw = approach_angle(e->yaw, ang, 3.0f, dt);
-      if (e->windup <= 0.0f) { e->state = 3; e->strike = 0.24f; }
-    } else if (e->state == 3) {
-      float prev = e->strike;
-      e->strike -= dt;
-      if (prev > 0.15f && e->strike <= 0.15f) {
-        float a2 = wrap_pi(atan2f(player.x - e->x, -(player.y - e->y)) - e->yaw);
-        if (d < 132.0f && a2 < 1.1f && a2 > -1.1f && !player.rolling) {
-          float dmg = e->type ? 15.0f : 9.0f;
-          player.hp -= dmg;
-          player.hurt_t = 0.3f;
-          player.x += sinf(e->yaw) * 14.0f;
-          player.y += -cosf(e->yaw) * 14.0f;
-          spark_burst(player.x, player.y, 74.0f, 190.0f, 6, 220, 90, 70);
-          audio_play(SFX_PAIN);
-          if (player.hp <= 0.0f) { player.hp = 0.0f; player.dead = 1; player.dead_t = 0.0f; game_set_state(GS_GAME_OVER); audio_play(SFX_PLAYER_DEATH); }
-        }
-      }
-      if (e->strike <= 0.0f) { e->state = 4; e->recover = 0.62f; }
-    } else if (e->state == 4) {
-      e->recover -= dt;
-      if (e->recover <= 0.0f) { e->state = 1; e->cd = 0.9f + frand() * 0.7f; }
-    }
+    enemy_ai_update(e, &player, dt);
 
     /* keep the mobs apart */
     {

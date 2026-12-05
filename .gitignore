@@ -1,0 +1,6 @@
+preview
+tests/test_logic
+tests/test_combat
+tests/test_ai
+ashen_slot*.sav
+*.o

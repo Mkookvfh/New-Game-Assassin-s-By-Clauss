@@ -232,6 +232,10 @@ typedef enum {
 
 extern GameState game_state;
 void game_set_state(GameState s);
+
+/* combat and enemy AI exposed for host-side tests */
+void combat_strike(Player *p, Enemy *enemies, int count);
+void enemy_ai_update(Enemy *e, Player *p, float dt);
 GameState game_get_state(void);
 
 /* ---- inventory / equipment ------------------------------------------- */

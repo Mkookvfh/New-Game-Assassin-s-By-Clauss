@@ -1,16 +1,24 @@
 CC ?= gcc
 CFLAGS = -O0 -g -Wall -Wextra -Wno-unused-parameter -Isrc
-TESTS = tests/test_logic
+GAME_SRC = src/game.c src/world.c src/actors.c src/mesh.c src/font.c src/materials_data.c src/audio_null.c src/inv.c src/quest.c src/save.c tests/plat_stub.c
 
 .PHONY: all test clean
 
 all: test
 
-test: $(TESTS)
+test: tests/test_logic tests/test_combat tests/test_ai
 	./tests/test_logic
+	./tests/test_combat
+	./tests/test_ai
 
 tests/test_logic: tests/test_logic.c src/inv.c src/quest.c src/save.c
 	$(CC) $(CFLAGS) -o $@ tests/test_logic.c src/inv.c src/quest.c src/save.c
 
+tests/test_combat: tests/test_combat.c $(GAME_SRC)
+	$(CC) $(CFLAGS) -o $@ tests/test_combat.c $(GAME_SRC) -lm
+
+tests/test_ai: tests/test_ai.c $(GAME_SRC)
+	$(CC) $(CFLAGS) -o $@ tests/test_ai.c $(GAME_SRC) -lm
+
 clean:
-	rm -f $(TESTS)
+	rm -f tests/test_logic tests/test_combat tests/test_ai

@@ -44,8 +44,9 @@ int inv_remove(int item_id, int count)
   if (inventory[idx].count < count) return 0;
   inventory[idx].count -= count;
   if (inventory[idx].count <= 0) {
-    int i;
-    for (i = idx; i < inv_count - 1; i++) inventory[i] = inventory[i + 1];
+    if (idx < inv_count - 1)
+      memmove(&inventory[idx], &inventory[idx + 1],
+              (size_t)(inv_count - idx - 1) * sizeof(inventory[0]));
     inventory[inv_count - 1].id = ITEM_NONE;
     inventory[inv_count - 1].count = 0;
     inv_count--;
