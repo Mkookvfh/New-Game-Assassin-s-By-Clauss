@@ -26,6 +26,7 @@ static int lock_target;
 static int combo_queued;
 static float zone_name_t;
 static int zone_id;
+static float save_notify_t;
 
 /* ------------------------------------------------------------------ camera */
 
@@ -476,6 +477,11 @@ static void draw_hud(void)
 
     w = text_width(t4, 1.0f);
     plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H - 44.0f, 1.0f, t4, 150, 146, 138, 100);
+    {
+      const char *t5 = "TRIANGLE LOAD LAST SAVE";
+      float w5 = text_width(t5, 1.0f);
+      plat_text(SCR_W * 0.5f - w5 * 0.5f, SCR_H - 62.0f, 1.0f, t5, 150, 146, 138, 100);
+    }
     return;
   }
 
@@ -538,6 +544,13 @@ static void draw_hud(void)
     w = text_width(t2, 1.0f);
     plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f + 16.0f, 1.0f, t2, 210, 190, 160, 120);
     return;
+  }
+
+  if (save_notify_t > 0.0f) {
+    const char *t = "SAVED";
+    float w = text_width(t, 1.5f);
+    plat_rect(SCR_W * 0.5f - w * 0.5f - 14.0f, SCR_H * 0.5f - 12.0f, w + 28.0f, 24.0f, 10, 12, 18, 120);
+    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f - 8.0f, 1.5f, t, 210, 190, 150, 128);
   }
 
   if (paused && started) {
@@ -839,6 +852,7 @@ void game_frame(float dt, const Input *in, int force_pause)
   Input edge;
 
   if (dt > 0.1f) dt = 0.1f;
+  if (save_notify_t > 0.0f) save_notify_t -= dt;
   paused = (game_state == GS_PAUSE);
   started = (game_state == GS_GAMEPLAY || game_state == GS_PAUSE || game_state == GS_GAME_OVER);
 
@@ -866,9 +880,22 @@ void game_frame(float dt, const Input *in, int force_pause)
     else if (game_state == GS_PAUSE) { game_set_state(GS_GAMEPLAY); audio_play(SFX_PAUSE); }
     else if (game_state == GS_ENDING) { game_set_state(GS_TITLE); }
   }
+  /* Triangle (potion edge) on the title screen loads the last save slot. */
+  if (edge.potion && (game_state == GS_TITLE || game_state == GS_MENU)) {
+    SaveData ls;
+    if (save_read(0, &ls)) {
+      game_init();
+      save_apply(&ls);
+      game_set_state(GS_GAMEPLAY);
+      combo_queued = 0;
+      audio_play(SFX_START);
+    }
+  }
   if (edge.back && started && (game_state == GS_GAMEPLAY || game_state == GS_PAUSE)) {
-    if (game_state == GS_GAMEPLAY) game_set_state(GS_PAUSE); else game_set_state(GS_GAMEPLAY);
-    audio_play(SFX_PAUSE);
+    if (game_state == GS_GAMEPLAY) { game_set_state(GS_PAUSE); audio_play(SFX_PAUSE); }
+    else {
+      if (save_write(0)) { save_notify_t = 2.0f; audio_play(SFX_PAUSE); }
+    }
   }
 
   camera_basis();

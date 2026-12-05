@@ -1,0 +1,16 @@
+CC ?= gcc
+CFLAGS = -O0 -g -Wall -Wextra -Wno-unused-parameter -Isrc
+TESTS = tests/test_logic
+
+.PHONY: all test clean
+
+all: test
+
+test: $(TESTS)
+	./tests/test_logic
+
+tests/test_logic: tests/test_logic.c src/inv.c src/quest.c src/save.c
+	$(CC) $(CFLAGS) -o $@ tests/test_logic.c src/inv.c src/quest.c src/save.c
+
+clean:
+	rm -f $(TESTS)
