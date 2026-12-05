@@ -47,6 +47,7 @@ int save_validate(const SaveData *s)
   if (s->player_potions < 0.0f || s->player_potions > 64.0f) return 0;
   if (s->gold < 0 || s->gold > 1000000) return 0;
   if (s->boss_defeated != 0 && s->boss_defeated != 1) return 0;
+  if (s->zone_id < 0 || s->zone_id > 3) return 0;
   if (s->playtime_seconds < 0 || s->playtime_seconds > 8640000) return 0;
 
   for (i = 0; i < INV_MAX; i++) {
@@ -98,6 +99,10 @@ void save_capture(SaveData *s)
     s->quest_progress[i] = quests[i].progress;
   }
   s->boss_defeated = quest_is_complete(4) ? 1 : 0;
+  if (player.y < 1400.0f) s->zone_id = 0;
+  else if (player.y < 2100.0f) s->zone_id = 1;
+  else if (player.y < 3260.0f) s->zone_id = 2;
+  else s->zone_id = 3;
   s->playtime_seconds = (int)game_time;
   s->checksum = (unsigned int)save_compute_checksum(s);
 }

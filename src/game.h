@@ -283,7 +283,7 @@ int quest_is_active(int id);
 int quest_is_complete(int id);
 
 /* ---- save / load ------------------------------------------------------ */
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2
 #define SAVE_SLOT_COUNT 3
 typedef struct {
   int version;
@@ -294,6 +294,7 @@ typedef struct {
   int quest_state[QUEST_COUNT];
   int quest_progress[QUEST_COUNT];
   int boss_defeated;
+  int zone_id;
   int playtime_seconds;
   unsigned int checksum;
 } SaveData;

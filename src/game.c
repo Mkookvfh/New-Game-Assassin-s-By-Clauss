@@ -601,10 +601,20 @@ static void draw_hud(void)
     plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 8, 10, 16, 160);
     plat_text(SCR_W * 0.5f - w * 0.5f, 40.0f, 2.0f, title, 230, 220, 190, 128);
     for (i = 0; i < SAVE_SLOT_COUNT; i++) {
-      char line[32];
+      char line[64];
+      SaveData meta;
       float y = 100.0f + i * 34.0f;
       int selected = (i == save_slot);
-      snprintf(line, sizeof(line), "SLOT %d  %s", i, save_exists(i) ? "SAVED" : "EMPTY");
+      static const char *zone_names[4] = { "COURTYARD", "OLD BRIDGE", "ASHEN TOWN", "HARBOUR" };
+      if (save_read(i, &meta)) {
+        snprintf(line, sizeof(line), "SLOT %d  %s  %02d:%02d", i,
+                 zone_names[meta.zone_id < 0 || meta.zone_id > 3 ? 0 : meta.zone_id],
+                 meta.playtime_seconds / 60, meta.playtime_seconds % 60);
+      } else if (save_exists(i)) {
+        snprintf(line, sizeof(line), "SLOT %d  CORRUPT", i);
+      } else {
+        snprintf(line, sizeof(line), "SLOT %d  EMPTY", i);
+      }
       if (selected) plat_rect(SCR_W * 0.5f - 150.0f, y - 6.0f, 300.0f, 26.0f, 40, 44, 60, 150);
       plat_text(SCR_W * 0.5f - 130.0f, y, 1.2f, line, selected ? 240 : 180, selected ? 225 : 175, selected ? 190 : 150, 128);
     }

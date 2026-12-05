@@ -60,6 +60,7 @@ int main(void)
     assert(s.player_x == player.x);
     assert(s.player_hp == player.hp);
     assert(s.playtime_seconds == 12);
+    assert(s.zone_id == 0);
     assert(save_validate(&s));
 
     /* tampering must invalidate */
@@ -175,6 +176,11 @@ int main(void)
 
     save_capture(&bad);
     bad.playtime_seconds = -1;
+    bad.checksum = (unsigned int)save_compute_checksum(&bad);
+    assert(!save_validate(&bad));
+
+    save_capture(&bad);
+    bad.zone_id = 9;
     bad.checksum = (unsigned int)save_compute_checksum(&bad);
     assert(!save_validate(&bad));
   }
