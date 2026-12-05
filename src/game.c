@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "npc_life.h"
 #include "audio.h"
 
 Cam cam;
@@ -270,6 +271,7 @@ void game_init(void)
   game_state = GS_TITLE;
   quest_init();
   quest_start(0);
+  npc_life_init();
   lock_target = -1;
   player.lock = 0;
   game_time = 0.0f;
@@ -1110,6 +1112,7 @@ void game_frame(float dt, const Input *in, int force_pause)
   camera_basis();
 
   if (!force_pause && !paused && started) {
+    npc_life_update(dt);
     game_time += dt;
     player.hurt_t -= dt;
     if (player.hurt_t < 0.0f) player.hurt_t = 0.0f;

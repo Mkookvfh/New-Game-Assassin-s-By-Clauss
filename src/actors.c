@@ -11,6 +11,7 @@
  */
 #include <math.h>
 #include "game.h"
+#include "npc_life.h"
 
 typedef struct {
   int ar, ag, ab;       /* plate steel */
@@ -495,11 +496,8 @@ void npcs_lights(float cx, float cy)
   int i, added = 0;
   (void)cx; (void)cy;
   for (i = 0; i < NPC_COUNT && added < 2; i++) {
-    const Npc *n = &npcs[i];
-    float t = game_time * n->speed + n->phase;
-    float off = sinf(t) * n->range;
-    float px = n->x + cosf(n->yaw) * off;
-    float py = n->y + sinf(n->yaw) * off;
+    float px, py, yaw;
+    npc_life_get_position(i, &px, &py, &yaw);
     float dx = px - cam.x, dy = py - cam.y;
     float d = sqrtf(dx * dx + dy * dy) + 0.001f;
     if (d > 820.0f) continue;
@@ -509,8 +507,8 @@ void npcs_lights(float cx, float cy)
     dyn_light_add(px - dx * 46.0f, py - dy * 46.0f, 66.0f, 235.0f, 0.32f,
                   246, 226, 198);
     /* and the lantern itself, warm, at hip height */
-    dyn_light_add(px + 6.0f * sinf(n->yaw) - 8.8f * cosf(n->yaw),
-                  py - 6.0f * cosf(n->yaw) - 8.8f * sinf(n->yaw), 40.0f,
+    dyn_light_add(px + 6.0f * sinf(yaw) - 8.8f * cosf(yaw),
+                  py - 6.0f * cosf(yaw) - 8.8f * sinf(yaw), 40.0f,
                   150.0f, 0.45f, 255, 196, 124);
     added++;
   }
@@ -522,11 +520,8 @@ void npcs_draw(void)
   for (i = 0; i < NPC_COUNT; i++) {
     const Npc *n = &npcs[i];
     float t = game_time * n->speed + n->phase;
-    float off = sinf(t) * n->range;
-    float px = n->x + cosf(n->yaw) * off;
-    float py = n->y + sinf(n->yaw) * off;
-    float vx = cosf(n->yaw) * cosf(t), vy = sinf(n->yaw) * cosf(t);
-    float yaw = n->yaw + (vx * vx + vy * vy > 0.001f ? 0.0f : 3.14159f);
+    float px, py, yaw;
+    npc_life_get_position(i, &px, &py, &yaw);
     if (dist2(px, py, cam.x, cam.y) > 1500.0f * 1500.0f) continue;
     villager(n, t, px, py, yaw);
   }
