@@ -546,6 +546,45 @@ static void draw_hud(void)
     return;
   }
 
+  if (game_state == GS_INVENTORY) {
+    int i;
+    plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 8, 10, 16, 150);
+    {
+      const char *t = "INVENTORY";
+      float w = text_width(t, 2.0f);
+      plat_text(SCR_W * 0.5f - w * 0.5f, 40.0f, 2.0f, t, 230, 220, 190, 128);
+    }
+    plat_text(24.0f, 74.0f, 1.0f, "GOLD", 200, 180, 140, 110);
+    {
+      char buf[16]; num(buf, player_gold); plat_text(90.0f, 74.0f, 1.0f, buf, 230, 210, 160, 128);
+    }
+    plat_text(24.0f, 92.0f, 1.0f, "POTIONS", 200, 180, 140, 110);
+    {
+      char buf[16]; num(buf, (int)player.potions); plat_text(110.0f, 92.0f, 1.0f, buf, 230, 210, 160, 128);
+    }
+    for (i = 0; i < inv_count && i < 16; i++) {
+      const char *name = "ITEM";
+      char buf[16];
+      switch (inventory[i].id) {
+        case ITEM_POTION: name = "HEALING VIAL"; break;
+        case ITEM_STAMINA_DRAUGHT: name = "STAMINA DRAUGHT"; break;
+        case ITEM_SWORD_IRON: name = "IRON SWORD"; break;
+        case ITEM_ARMOR_LEATHER: name = "LEATHER ARMOR"; break;
+        case ITEM_KEY_FALLEN_GATE: name = "FALLEN GATE KEY"; break;
+        default: break;
+      }
+      plat_text(24.0f, 120.0f + i * 18.0f, 1.0f, name, 210, 200, 170, 118);
+      num(buf, inventory[i].count);
+      plat_text(300.0f, 120.0f + i * 18.0f, 1.0f, buf, 230, 210, 160, 128);
+    }
+    {
+      const char *t = "START / SELECT RETURN";
+      float w = text_width(t, 1.0f);
+      plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H - 32.0f, 1.0f, t, 150, 146, 138, 100);
+    }
+    return;
+  }
+
   if (save_notify_t > 0.0f) {
     const char *t = "SAVED";
     float w = text_width(t, 1.5f);
@@ -557,7 +596,12 @@ static void draw_hud(void)
     const char *t = "PAUSED";
     float w = text_width(t, 2.0f);
     plat_rect(0.0f, 0.0f, SCR_W, SCR_H, 6, 6, 9, 110);
-    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f - 12.0f, 2.0f, t, 230, 224, 206, 128);
+    plat_text(SCR_W * 0.5f - w * 0.5f, SCR_H * 0.5f - 40.0f, 2.0f, t, 230, 224, 206, 128);
+    {
+      const char *t2 = "START RESUME   SELECT SAVE   TRIANGLE INVENTORY";
+      float w2 = text_width(t2, 1.0f);
+      plat_text(SCR_W * 0.5f - w2 * 0.5f, SCR_H * 0.5f + 8.0f, 1.0f, t2, 180, 176, 160, 110);
+    }
   }
 
   if (player.dead) {
@@ -853,8 +897,9 @@ void game_frame(float dt, const Input *in, int force_pause)
 
   if (dt > 0.1f) dt = 0.1f;
   if (save_notify_t > 0.0f) save_notify_t -= dt;
-  paused = (game_state == GS_PAUSE);
-  started = (game_state == GS_GAMEPLAY || game_state == GS_PAUSE || game_state == GS_GAME_OVER);
+  paused = (game_state == GS_PAUSE || game_state == GS_INVENTORY);
+  started = (game_state == GS_GAMEPLAY || game_state == GS_PAUSE || game_state == GS_GAME_OVER ||
+             game_state == GS_INVENTORY);
 
   /* the title wants a wider, lower composition so the hero sits below the
      title block instead of behind it */
@@ -893,10 +938,12 @@ void game_frame(float dt, const Input *in, int force_pause)
   }
   if (edge.back && started && (game_state == GS_GAMEPLAY || game_state == GS_PAUSE)) {
     if (game_state == GS_GAMEPLAY) { game_set_state(GS_PAUSE); audio_play(SFX_PAUSE); }
-    else {
+    else if (game_state == GS_PAUSE) {
       if (save_write(0)) { save_notify_t = 2.0f; audio_play(SFX_PAUSE); }
     }
   }
+  if (edge.potion && game_state == GS_PAUSE) { game_set_state(GS_INVENTORY); audio_play(SFX_PAUSE); }
+  if ((edge.start || edge.back) && game_state == GS_INVENTORY) { game_set_state(GS_GAMEPLAY); audio_play(SFX_PAUSE); }
 
   camera_basis();
 
